@@ -556,7 +556,9 @@ def test_extreme_desktop_bounds_and_workspace_scroll(window, qt_app, desktop):
     window.sidebar.setCurrentRow(window.sidebar_rows["video"])
     qt_app.processEvents()
     assert desktop.contains(window.frameGeometry())
-    assert window.workspace_scroll.horizontalScrollBar().maximum() > 0
+    # Workspace never scrolls horizontally (keeps text sidebar and left labels in place).
+    assert window.workspace_scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    assert window.workspace_scroll.horizontalScrollBar().maximum() == 0
     assert window.workspace_scroll.verticalScrollBar().maximum() > 0
     button = window.video_page.start_button
     window.workspace_scroll.ensureWidgetVisible(button, 0, 0)
@@ -639,6 +641,8 @@ def test_rendered_theme_at_minimum_size(window, qt_app, tmp_path, runtime_paths,
             assert window.width() == pytest.approx(window.minimumWidth(), abs=1)
             assert window.height() == pytest.approx(window.minimumHeight(), abs=1)
             assert window.nav_sidebar.is_collapsed()
+            assert window.nav_sidebar.width() == 72
+            assert window.sidebar.item_at(row).shows_label()
             if row == window.sidebar_rows["upload"]:
                 button = page.start_button
                 assert button.isEnabled() and button.isVisibleTo(window)
@@ -755,15 +759,15 @@ def test_selecting_same_target_preserves_scan_but_switching_invalidates_it(windo
     monkeypatch.setattr(main_window, "_target_for", lambda _: dict(target))
     page = window.video_page
     original = page.result = {"plans": [], "target": dict(target)}
-    monkeypatch.setattr(main_window.TargetDialog, "exec", lambda _: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(main_window.MainWindow, "_pick_target", lambda *_a, **_kw: (dict(target), {}))
     window._edit_target("video")
     assert page.result is original
 
-    def change(_dialog):
+    def change(*_a, **_kw):
         target.update(channel_chat_id=-10033, chat_id=-10033)
-        return QDialog.DialogCode.Accepted
+        return dict(target), {}
 
-    monkeypatch.setattr(main_window.TargetDialog, "exec", change)
+    monkeypatch.setattr(main_window.MainWindow, "_pick_target", change)
     window._edit_target("video")
     assert page.result is None
     assert "重新扫描" in window.statusBar().currentMessage()

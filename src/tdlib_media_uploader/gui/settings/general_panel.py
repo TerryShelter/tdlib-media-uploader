@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...config.paths import STAGING_CACHE_DIR
+from ..components.primitives import RoundedSpinBox
 from ..config_service import get_cfg as _cfg
 from ..icons import set_themed_icon
 from .base import SettingsPanel
@@ -40,6 +41,7 @@ class GeneralPanel(SettingsPanel):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setMinimumSize(0, 0)
         scroll.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
@@ -105,10 +107,10 @@ class GeneralPanel(SettingsPanel):
         self.staging_cleanup_on_start = QCheckBox("启动时清理过期暂存文件")
         stage_form.addRow("启动清理", self.staging_cleanup_on_start)
 
-        self.staging_cleanup_days = QSpinBox()
-        self.staging_cleanup_days.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.staging_cleanup_days = RoundedSpinBox()
         self.staging_cleanup_days.setRange(0, 3650)
         self.staging_cleanup_days.setSuffix(" 天")
+        self.staging_cleanup_days.setFixedWidth(160)
         stage_form.addRow("保留时间", self.staging_cleanup_days)
 
         self.staging_cleanup_after_success = QCheckBox("Album 确认成功后删除暂存副本")

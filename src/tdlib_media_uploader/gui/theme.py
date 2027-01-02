@@ -414,6 +414,10 @@ QFrame#surfaceCard, QFrame#panelCard {{
     border: 1px solid {p.border_subtle};
     border-radius: {RADIUS['lg']}px;
 }}
+/* Uniform inset band around embedded cards (message manager workbench). */
+QSplitter#contentSplitter, QWidget#insetHost {{
+    background-color: {p.bg_base};
+}}
 QFrame#statCard {{
     background-color: {p.bg_card};
     border: 1px solid {p.border_subtle};
@@ -605,10 +609,61 @@ QFrame#sidebarStatusBox {{
     border: 1px solid {p.border_subtle};
     border-radius: {RADIUS['md']}px;
 }}
+QFrame#sidebarStatusBox[compact="true"] {{
+    background-color: transparent;
+    border: none;
+}}
+QPushButton#sidebarCollapseBtn {{
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+}}
+QPushButton#sidebarCollapseBtn:hover {{
+    background-color: {p.bg_card_hover};
+}}
+QPushButton#sidebarCollapseBtn:focus {{
+    border: 1px solid {p.border_focus};
+}}
+QWidget#sidebarAccountColumn {{
+    background: transparent;
+    border: 0;
+}}
+QLabel#sidebarAccountName {{
+    color: {p.text_primary};
+    font-size: {TYPE['caption']}px;
+    font-weight: 600;
+}}
+QLabel#sidebarAccountUsername {{
+    color: {p.accent_on_surface};
+    font-size: {TYPE['micro']}px;
+}}
+QLabel#sidebarAccountId {{
+    color: {p.text_muted};
+    font-size: {TYPE['micro']}px;
+    font-family: {FONT_MONO};
+}}
 QLabel#sidebarStatusText {{
     color: {p.text_secondary};
-    font-size: {TYPE['caption']}px;
+    font-size: {TYPE['micro']}px;
     font-weight: 500;
+}}
+QLabel#sidebarAvatar {{
+    background: transparent;
+    border: 0;
+}}
+QPushButton#sidebarLoginButton {{
+    min-height: 24px;
+    padding: 2px 8px;
+    border-radius: {RADIUS['sm']}px;
+    border: 1px solid {p.accent};
+    background-color: {p.accent};
+    color: #ffffff;
+    font-size: {TYPE['micro']}px;
+    font-weight: 600;
+}}
+QPushButton#sidebarLoginButton:hover {{
+    background-color: {p.accent_hover};
 }}
 QLabel#sidebarVersionLabel {{
     color: {p.text_muted};
@@ -667,7 +722,7 @@ QPushButton:disabled {{
 QPushButton#primaryButton {{
     background-color: {p.accent_fill};
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {mix(p.accent_fill, p.accent, 0.28)}, stop:1 {p.accent_fill});
+        stop:0 {p.accent}, stop:1 {p.accent_fill});
     border: 1px solid {p.accent_fill};
     color: {p.accent_text};
     font-weight: 600;
@@ -860,6 +915,33 @@ QPushButton#uploadTabButton:checked {{
 """
 
 
+def _mode_radio_indicator(p: Palette, assets: dict[str, str]) -> str:
+    if assets:
+        return f"""
+QRadioButton#modeOptionCheck::indicator {{
+    width: 16px;
+    height: 16px;
+    border: none;
+    background: transparent;
+    image: url("{assets['radio-unchecked']}");
+}}
+QRadioButton#modeOptionCheck::indicator:checked {{
+    image: url("{assets['radio-checked']}");
+}}"""
+    return f"""
+QRadioButton#modeOptionCheck::indicator {{
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    border: 1px solid {p.border_hover};
+    background-color: {p.bg_input};
+}}
+QRadioButton#modeOptionCheck::indicator:checked {{
+    background-color: {p.accent};
+    border-color: {p.accent};
+}}"""
+
+
 def _combo_indicator(assets: dict[str, str]) -> str:
     if not assets:
         return ""
@@ -974,6 +1056,25 @@ QCheckBox, QRadioButton {{
 }}
 QCheckBox:hover, QRadioButton:hover {{ color: {p.text_primary}; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {p.text_dim}; }}
+QCheckBox#modeOptionCheck, QRadioButton#modeOptionCheck {{
+    background-color: {p.bg_surface};
+    border: 1px solid {p.border_subtle};
+    border-radius: {RADIUS['sm']}px;
+    padding: 7px 10px;
+    font-size: 13px;
+    color: {p.text_secondary};
+}}
+QCheckBox#modeOptionCheck::indicator {{
+    width: 13px;
+    height: 13px;
+    border-radius: 4px;
+}}
+{_mode_radio_indicator(p, assets)}
+QCheckBox#modeOptionCheck:checked, QRadioButton#modeOptionCheck:checked {{
+    background-color: {p.info_bg};
+    border: 1px solid {rgba(p.info, 0.35)};
+    color: {p.text_primary};
+}}
 {_checkbox_indicator(p, assets)}
 QRadioButton::indicator {{
     width: 16px;
@@ -1442,6 +1543,515 @@ QLabel#saveStatusLabel[status="danger"] {{ color: {p.danger_text}; font-weight: 
 """
 
 
+
+
+def _polish_v263(p: Palette, assets: dict[str, str]) -> str:
+    del assets
+    return f"""
+QLabel#statValue[compact="true"] {{
+    font-size: 19px;
+    font-weight: 700;
+}}
+QComboBox#scanScopeMode, QComboBox#scanScopeUnit, QComboBox#scanScopeCount {{
+    padding-left: 8px;
+    padding-right: 24px;
+}}
+QComboBox#scanScopeMode::drop-down, QComboBox#scanScopeUnit::drop-down, QComboBox#scanScopeCount::drop-down {{
+    width: 20px;
+}}
+"""
+
+
+def _polish_v262(p: Palette, assets: dict[str, str]) -> str:
+    radio_img = f'image: url("{assets['radio-checked']}");' if assets else ""
+    radio_img_off = f'image: url("{assets['radio-unchecked']}");' if assets else ""
+    return f"""
+/* Clean capsule chips for caption text styles (keeps QCheckBox behaviour) */
+QCheckBox#captionStyleChip {{
+    background-color: {p.bg_surface};
+    border: 1px solid {p.border_subtle};
+    border-radius: 13px;
+    padding: 4px 11px;
+    font-size: 13px;
+    color: {p.text_secondary};
+    min-height: 22px;
+}}
+QCheckBox#captionStyleChip::indicator {{
+    width: 0px;
+    height: 0px;
+    border: none;
+    image: none;
+}}
+QCheckBox#captionStyleChip:hover {{
+    border-color: {p.accent};
+    color: {p.text_primary};
+}}
+QCheckBox#captionStyleChip:checked {{
+    background-color: {p.accent_soft};
+    border: 1px solid {p.accent};
+    color: {p.accent_on_surface};
+    font-weight: 600;
+}}
+QCheckBox#captionStyleChip:disabled {{
+    color: {p.text_dim};
+    background-color: {p.bg_inset};
+}}
+
+/* Unconfirmed-upload mode radios */
+QRadioButton#modeOptionCheck {{
+    background-color: {p.bg_surface};
+    border: 1px solid {p.border_subtle};
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: {p.text_primary};
+    spacing: 8px;
+}}
+{_mode_radio_indicator(p, assets)}
+QRadioButton#modeOptionCheck:checked {{
+    background-color: {p.info_bg};
+    border: 1px solid {rgba(p.info, 0.35)};
+    color: {p.text_primary};
+}}
+
+/* Settings bottom save bar and navigation dirty dot */
+QFrame#settingsSaveBar {{
+    background-color: {p.bg_card};
+    border: 1px solid {p.border_subtle};
+    border-radius: {RADIUS['md']}px;
+}}
+QFrame#settingsSaveBar QLabel {{
+    background: transparent;
+}}
+QLabel#previewCaption {{
+    font-size: 12px;
+    font-weight: 600;
+    color: {p.text_muted};
+}}
+QFrame#previewCard {{
+    background-color: {p.bg_inset};
+    border: 1px solid {p.border_subtle};
+    border-radius: {RADIUS['md']}px;
+}}
+QFrame#previewCard QLabel#titlePreviewText {{
+    background: transparent;
+    font-size: 13px;
+    color: {p.text_primary};
+}}
+
+/* Floating upload monitor card */
+QWidget#floatingMonitor {{
+    background-color: transparent;
+    border: none;
+}}
+QWidget#floatingMonitor QLabel {{
+    background: transparent;
+}}
+QWidget#floatingMonitor QLabel#floatingTitle {{
+    font-size: 12px;
+    font-weight: 600;
+    color: {p.text_primary};
+}}
+QWidget#floatingMonitor QLabel#floatingSpeed {{
+    font-size: 15px;
+    font-weight: 700;
+    color: {p.accent_on_surface};
+}}
+QWidget#floatingMonitor QLabel#floatingPercent {{
+    font-size: 14px;
+    font-weight: 700;
+    color: {p.text_primary};
+}}
+QWidget#floatingMonitor QLabel#floatingDetail {{
+    font-size: 12px;
+    color: {p.text_muted};
+}}
+QWidget#floatingMonitor QProgressBar#floatingProgress {{
+    background-color: {p.bg_inset};
+    border: none;
+    border-radius: 3px;
+    max-height: 6px;
+    min-height: 6px;
+}}
+QWidget#floatingMonitor QProgressBar#floatingProgress::chunk {{
+    background-color: {p.accent};
+    border-radius: 3px;
+}}
+QPushButton#floatingChipButton {{
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 11px;
+    color: {p.text_muted};
+    min-height: 20px;
+}}
+QPushButton#floatingChipButton:hover {{
+    background-color: {p.bg_card_hover};
+    color: {p.text_primary};
+}}
+QWidget#floatingMonitor QLabel#floatingSpeed {{
+    font-size: 14px;
+}}
+"""
+
+
+
+def _polish_modern_v2564(p: Palette, assets: dict[str, str]) -> str:
+    """Modern soft-surface pass: hairline cards, borderless tonal buttons, clean controls."""
+    is_light = sum(hex_to_rgb(p.bg_base)) > 380
+    hairline = rgba(p.text_primary, 0.075)
+    input_border = mix(p.bg_input, p.text_primary, 0.13 if is_light else 0.12)
+    input_hover = mix(p.bg_input, p.text_primary, 0.22 if is_light else 0.20)
+    if is_light:
+        btn_bg = "#eef1f7"
+        btn_hover = "#e4e9f3"
+        btn_pressed = "#d9e1ef"
+        btn_disabled = "#f1f3f8"
+        seg_active = "#ffffff"
+    else:
+        btn_bg = mix(p.bg_card, p.text_primary, 0.065)
+        btn_hover = mix(p.bg_card, p.text_primary, 0.105)
+        btn_pressed = mix(p.bg_card, p.text_primary, 0.145)
+        btn_disabled = mix(p.bg_surface, p.text_primary, 0.02)
+        seg_active = mix(p.bg_raised, p.text_primary, 0.08)
+
+    if assets:
+        radio_off = f'image: url("{assets["radio-unchecked"]}");'
+        radio_on = f'image: url("{assets["radio-checked"]}");'
+        spin_rules = f"""
+QRadioButton::indicator {{
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    {radio_off}
+}}
+QRadioButton::indicator:hover {{ {radio_off} }}
+QRadioButton::indicator:checked {{
+    border: none;
+    background: transparent;
+    {radio_on}
+}}
+QRadioButton#modeOptionCheck::indicator {{
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    {radio_off}
+}}
+QRadioButton#modeOptionCheck::indicator:checked {{
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    {radio_on}
+}}
+"""
+    else:
+        radio_fallback = f"border: 1px solid {p.border_hover}; background-color: {p.bg_input};"
+        radio_on_fallback = f"background-color: {p.accent}; border-color: {p.accent};"
+        spin_rules = f"""
+QRadioButton::indicator {{
+    width: 16px; height: 16px; border-radius: 8px; {radio_fallback}
+}}
+QRadioButton::indicator:checked {{
+    border-radius: 8px; {radio_on_fallback}
+}}
+QRadioButton#modeOptionCheck::indicator {{
+    width: 16px; height: 16px; border-radius: 8px; {radio_fallback}
+}}
+QRadioButton#modeOptionCheck::indicator:checked {{
+    border-radius: 8px; {radio_on_fallback}
+}}
+"""
+
+    return f"""
+/* ================= Modern surface pass (v2.5.64) ================= */
+QFrame#sidebarFrame {{ border-right: 1px solid {hairline}; }}
+QFrame#appHeaderBar {{
+    background-color: {p.bg_base};
+    border: 0;
+    border-bottom: 1px solid {hairline};
+}}
+QLabel#headerPageTitle {{
+    font-size: {TYPE['body']}px;
+    font-weight: 600;
+    color: {p.text_primary};
+    background: transparent;
+}}
+QFrame#headerAccountChip {{
+    background-color: {p.bg_surface};
+    border: 1px solid {hairline};
+    border-radius: 13px;
+}}
+QFrame#headerAccountChip QLabel {{
+    background: transparent;
+    border: 0;
+}}
+QLabel#headerAccountName {{
+    color: {p.text_primary};
+    font-size: {TYPE['caption']}px;
+    font-weight: 600;
+}}
+QLabel#headerAccountUsername {{
+    color: {p.accent_on_surface};
+    font-size: {TYPE['caption']}px;
+    font-weight: 500;
+}}
+QPushButton#headerLoginButton {{
+    min-height: 20px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: none;
+    background: {p.accent_fill};
+    color: #ffffff;
+    font-size: {TYPE['micro']}px;
+    font-weight: 600;
+}}
+QPushButton#headerLoginButton:hover {{ background: {p.accent}; }}
+
+/* Cards and inset surfaces: soft hairlines instead of grey boxes */
+QFrame#surfaceCard, QFrame#panelCard, QFrame#statCard {{
+    border: 1px solid {hairline};
+    border-radius: {RADIUS['lg']}px;
+}}
+QFrame#statCard:hover {{ border-color: {rgba(p.accent, 0.40)}; }}
+QFrame#sidebarStatusBox {{ border: 1px solid {hairline}; }}
+QFrame#sidebarStatusBox[compact="true"] {{ border: none; background: transparent; }}
+QLabel#sidebarAccountUsername {{
+    font-size: {TYPE['caption']}px;
+    font-weight: 600;
+    color: {p.accent_on_surface};
+}}
+QLabel#sidebarAccountName {{ font-size: {TYPE['body']}px; }}
+QFrame#insetFrame, QFrame#metricChip, QFrame#inlineMetric, QFrame#settingsSaveBar {{
+    border-color: {hairline};
+}}
+QFrame#settingsSaveBar {{ background-color: {p.bg_surface}; }}
+QFrame#segmentedFrame, QWidget#uploadTabBar {{
+    border: 1px solid {hairline};
+    background-color: {p.bg_inset};
+}}
+
+/* Buttons: borderless tonal fills, solid accent primary */
+QPushButton {{
+    background-color: {btn_bg};
+    border: 1px solid transparent;
+    color: {p.text_primary};
+    font-weight: 500;
+}}
+QPushButton:hover {{
+    background-color: {btn_hover};
+    border-color: transparent;
+    color: {p.text_primary};
+}}
+QPushButton:pressed {{ background-color: {btn_pressed}; border-color: transparent; }}
+QPushButton:focus {{ border-color: {p.accent}; }}
+QPushButton:disabled {{
+    background-color: {btn_disabled};
+    border-color: transparent;
+    color: {p.text_dim};
+}}
+QPushButton#primaryButton {{
+    background: {p.accent_fill};
+    border: 1px solid transparent;
+    color: {p.accent_text};
+    font-weight: 600;
+}}
+QPushButton#primaryButton:hover {{
+    background: {p.accent};
+    border-color: transparent;
+    color: {p.accent_text};
+}}
+QPushButton#primaryButton:pressed {{
+    background: {p.accent_active};
+    border-color: transparent;
+}}
+QPushButton#primaryButton:focus {{ border-color: {p.accent_hover}; }}
+QPushButton#primaryButton:disabled {{
+    background: {btn_disabled};
+    border-color: transparent;
+    color: {p.text_dim};
+}}
+QPushButton#scanButton[highlight="true"] {{
+    background: {p.accent_fill};
+    border-color: transparent;
+}}
+QPushButton#scanButton[highlight="true"]:hover {{
+    background: {p.accent};
+    border-color: transparent;
+}}
+QPushButton#secondaryButton {{
+    background-color: {btn_bg};
+    border: 1px solid transparent;
+    color: {p.text_primary};
+}}
+QPushButton#secondaryButton:hover {{
+    background-color: {btn_hover};
+    border-color: transparent;
+}}
+QPushButton#secondaryButton:checked {{
+    background-color: {p.accent_soft};
+    border-color: transparent;
+    color: {p.accent_on_surface};
+}}
+QPushButton#secondaryButton:pressed {{ background-color: {btn_pressed}; border-color: transparent; }}
+QPushButton#secondaryButton:focus {{ border-color: {p.accent}; }}
+QPushButton#compactButton {{
+    background-color: {btn_bg};
+    border: 1px solid transparent;
+    color: {p.text_primary};
+}}
+QPushButton#compactButton:hover {{ background-color: {btn_hover}; border-color: transparent; }}
+QPushButton#themeToggleBtn {{
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+}}
+QPushButton#themeToggleBtn:hover {{ background-color: {btn_bg}; border: none; }}
+QPushButton#themeToggleBtn:focus {{ background-color: {btn_bg}; border: 1px solid {p.accent}; }}
+QPushButton#ghostButton, QPushButton#dangerGhostButton {{
+    border: 1px solid transparent;
+}}
+QPushButton#ghostButton:hover {{ background-color: {btn_bg}; border-color: transparent; }}
+QPushButton#successButton, QPushButton#dangerButton, QPushButton#warningButton {{
+    border: 1px solid transparent;
+}}
+QPushButton#segmentedButton {{ border: 1px solid transparent; }}
+QPushButton#segmentedButton[active="true"], QPushButton#segmentedButton:checked {{
+    background-color: {seg_active};
+    border-color: transparent;
+    color: {p.text_primary};
+}}
+QPushButton#uploadTabButton {{ border: 1px solid transparent; }}
+QPushButton#uploadTabButton:checked {{
+    background-color: {seg_active};
+    border-color: transparent;
+    color: {p.text_primary};
+}}
+QPushButton#iconButton {{ background-color: transparent; border: none; }}
+QPushButton#iconButton:hover {{ background-color: {btn_bg}; border: none; }}
+
+/* Inputs: lighter hairline, clean focus accent. SpinBoxes keep their native
+   subcontrol geometry (QSS borders on QAbstractSpinBox break NoButtons editors). */
+QLineEdit, QComboBox, QPlainTextEdit, QTextEdit {{
+    border: 1px solid {input_border};
+}}
+QLineEdit:hover, QComboBox:hover, QPlainTextEdit:hover, QTextEdit:hover {{
+    border-color: {input_hover};
+}}
+QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
+    border-color: {p.accent};
+}}
+{spin_rules}
+
+/* GroupBox: title inside the card, never sitting on a broken border line */
+QGroupBox {{
+    background-color: {p.bg_surface};
+    border: 1px solid {hairline};
+    border-radius: {RADIUS['lg']}px;
+    margin-top: 8px;
+    padding: 36px 14px 14px 14px;
+    font-weight: 600;
+}}
+QGroupBox::title {{
+    subcontrol-origin: padding;
+    subcontrol-position: top left;
+    top: 10px;
+    left: 14px;
+    padding: 0;
+    color: {p.text_primary};
+    background: transparent;
+}}
+
+/* Radios & unconfirmed-upload mode options: clean text + ring indicator, no full-width bars */
+QCheckBox#modeOptionCheck, QRadioButton#modeOptionCheck,
+QRadioButton#modeOptionCheck:checked, QCheckBox#modeOptionCheck:checked {{
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 3px 2px;
+    color: {p.text_primary};
+    font-weight: 500;
+    spacing: 8px;
+}}
+QCheckBox#modeOptionCheck:checked, QRadioButton#modeOptionCheck:checked {{
+    color: {p.text_primary};
+    font-weight: 600;
+}}
+QCheckBox#modeOptionCheck:hover, QRadioButton#modeOptionCheck:hover {{
+    background: transparent;
+    border: none;
+    color: {p.accent_on_surface};
+}}
+
+/* Data views & chrome hairlines */
+QTreeView, QTreeWidget, QTableWidget, QListWidget {{ border-color: {hairline}; }}
+QHeaderView::section {{ border-bottom: 1px solid {hairline}; }}
+QStatusBar {{ border-top: 1px solid {hairline}; }}
+QToolTip {{ border: 1px solid {hairline}; }}
+
+/* Sidebar containers inherit sidebarFrame's background (no white blocks) */
+QWidget#sidebarBrandBox, QWidget#sidebarFooter, QWidget#navList,
+NavList#navList {{
+    background-color: transparent;
+}}
+
+/* Embedded preview panes: remove double white card framing */
+QFrame#surfaceCard[embedded="true"] {{
+    background-color: transparent;
+    border: none;
+}}
+
+/* Message-management categories moved into a sidebar flyout */
+QFrame#mmCategoryFlyout {{
+    background-color: {p.bg_surface};
+    border: 1px solid {mix(p.bg_surface, p.text_primary, 0.14)};
+    border-radius: 12px;
+}}
+QLabel#mmFlyoutTitle {{
+    color: {p.text_muted};
+    font-size: {TYPE['micro']}px;
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    padding: 2px 8px 4px 8px;
+}}
+QFrame#mmCategoryFlyout QPushButton#segmentedButton {{
+    text-align: left;
+    padding: 0 12px;
+    min-height: 32px;
+    max-height: 32px;
+    border: none;
+    border-radius: 8px;
+    background-color: transparent;
+    color: {p.text_secondary};
+    font-size: {TYPE['body']}px;
+    font-weight: 500;
+}}
+QFrame#mmCategoryFlyout QPushButton#segmentedButton:hover {{
+    background-color: {btn_hover};
+    color: {p.text_primary};
+}}
+QFrame#mmCategoryFlyout QPushButton#segmentedButton:checked,
+QFrame#mmCategoryFlyout QPushButton#segmentedButton[active="true"] {{
+    background-color: {p.accent_soft};
+    color: {p.accent_on_surface};
+    font-weight: 600;
+    border: none;
+}}
+
+/* Dense Step-1 scan controls */
+QPushButton#primaryButton[denseScan="true"], QPushButton#secondaryButton[denseScan="true"] {{
+    padding-left: 10px;
+    padding-right: 10px;
+    min-height: 28px;
+    max-height: 28px;
+}}
+"""
+
+
 def build_stylesheet(palette: Palette | str = THEME) -> str:
     """Generate the complete Qt stylesheet for the given palette."""
     if isinstance(palette, str):
@@ -1460,6 +2070,9 @@ def build_stylesheet(palette: Palette | str = THEME) -> str:
             _feedback(palette),
             _chrome(palette),
             _semantics(palette),
+            _polish_v262(palette, assets),
+            _polish_v263(palette, assets),
+            _polish_modern_v2564(palette, assets),
         )
     )
 

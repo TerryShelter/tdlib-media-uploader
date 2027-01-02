@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -40,6 +41,7 @@ class AdvancedPanel(SettingsPanel):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
 
         container = QWidget()
@@ -187,6 +189,23 @@ class AdvancedPanel(SettingsPanel):
         proc_form.addRow("FFmpeg 封面超时", self.ffmpeg_thumbnail_timeout)
         layout.addWidget(proc_card)
 
+        # 4b. Collapsible: Telegram rate-limit pacing
+        rate_card, rate_form = build_collapsible("Telegram 限流与写回节奏")
+        self.rate_edit_interval = self._dec_spin(0.0, 10.0, 2, " 秒")
+        self.rate_scan_interval = self._dec_spin(0.0, 10.0, 2, " 秒")
+        self.rate_max_wait = self._int_spin(0, 3600, " 秒")
+        rate_form.addRow("标题写回最小间隔", self.rate_edit_interval)
+        rate_form.addRow("历史扫描最小间隔", self.rate_scan_interval)
+        rate_form.addRow("限流最长等待", self.rate_max_wait)
+        rate_hint = QLabel(
+            "命中 Telegram 限流时会自动等待 retry after 并放慢请求后续扫或续写；"
+            "「限流最长等待」设为 0 表示不等待，直接把本批记为失败。"
+        )
+        rate_hint.setWordWrap(True)
+        rate_hint.setObjectName("mutedLabel")
+        rate_form.addRow(rate_hint)
+        layout.addWidget(rate_card)
+
         # 5. Collapsible: Retries & Batching
         retry_card, retry_form = build_collapsible("重试与批处理大小")
         self.scan_discovery_attempts = self._int_spin(1, 8, " 次")
@@ -236,8 +255,10 @@ class AdvancedPanel(SettingsPanel):
         for dspin in (
             self.scan_stability_interval_local, self.scan_stability_interval_network,
             self.scan_discovery_initial_delay, self.scan_discovery_max_delay,
+            self.rate_edit_interval, self.rate_scan_interval,
         ):
             dspin.valueChanged.connect(self._check_dirty)
+        self.rate_max_wait.valueChanged.connect(self._check_dirty)
 
         self.load()
 
@@ -302,6 +323,9 @@ class AdvancedPanel(SettingsPanel):
         self.album_retry_count.setEnabled(self.album_retry_enabled.isChecked())
         self.album_retry_delay.setEnabled(self.album_retry_enabled.isChecked())
         self.flood_max_retries.setDisabled(self.album_retry_enabled.isChecked())
+        self.rate_edit_interval.setValue(float(_cfg("TITLE_EDIT_INTERVAL_SECONDS", 0.6)))
+        self.rate_scan_interval.setValue(float(_cfg("HISTORY_SCAN_INTERVAL_SECONDS", 0.5)))
+        self.rate_max_wait.setValue(int(_cfg("RATE_LIMIT_MAX_WAIT_SECONDS", 1800)))
         self._sync_queue_policy_controls()
 
         self.blockSignals(False)
@@ -335,6 +359,9 @@ class AdvancedPanel(SettingsPanel):
             "scan_probe_bytes": self.scan_probe_bytes.value(),
             "exiftool_batch_size": self.exiftool_batch_size.value(),
             "exiftool_retries": self.exiftool_retries.value(),
+            "title_edit_interval_seconds": self.rate_edit_interval.value(),
+            "history_scan_interval_seconds": self.rate_scan_interval.value(),
+            "rate_limit_max_wait_seconds": self.rate_max_wait.value(),
         }
 
     def _check_dirty(self):
@@ -383,6 +410,9 @@ class AdvancedPanel(SettingsPanel):
             ("scan", "read_probe_bytes"): c["scan_probe_bytes"],
             ("process", "exiftool_batch_size"): c["exiftool_batch_size"],
             ("process", "exiftool_retries"): c["exiftool_retries"],
+            ("tdlib", "title_edit_interval_seconds"): c["title_edit_interval_seconds"],
+            ("tdlib", "history_scan_interval_seconds"): c["history_scan_interval_seconds"],
+            ("tdlib", "rate_limit_max_wait_seconds"): c["rate_limit_max_wait_seconds"],
         }
 
 

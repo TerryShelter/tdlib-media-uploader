@@ -23,16 +23,18 @@ class CaptionStyleRow(QWidget):
         self._loading = False
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(SPACE["xs"])
+        layout.setSpacing(6)
 
         caption = QLabel(label)
         caption.setObjectName("mutedLabel")
-        caption.setFixedWidth(68)
+        caption.setFixedWidth(72)
         layout.addWidget(caption)
 
         self.checks: dict[str, QCheckBox] = {}
         for name in STYLE_ORDER:
             box = QCheckBox(STYLE_LABELS[name])
+            box.setObjectName("captionStyleChip")
+            box.setCursor(Qt.CursorShape.PointingHandCursor)
             box.setToolTip(
                 "等宽代码不能与其余样式组合"
                 if name == "code" else "可与其他样式组合，写回 Telegram 后按同样样式显示"
@@ -71,9 +73,10 @@ class CaptionStyleRow(QWidget):
 class CaptionRichDelegate(QStyledItemDelegate):
     """Paint a caption column with the same styles Telegram will render."""
 
-    def __init__(self, styles_getter, parent=None):
+    def __init__(self, styles_getter, parent=None, middle_role=None):
         super().__init__(parent)
         self._styles_getter = styles_getter
+        self._middle_role = middle_role
 
     def _document(self, option, index, width: int) -> QTextDocument:
         doc = QTextDocument()
@@ -81,9 +84,13 @@ class CaptionRichDelegate(QStyledItemDelegate):
         doc.setDocumentMargin(0)
         doc.setTextWidth(max(10, width))
         heading, files = self._styles_getter()
+        middle = (
+            str(index.data(self._middle_role) or "")
+            if self._middle_role is not None else ""
+        )
         doc.setHtml(caption_html(
             str(index.data() or ""), heading, files,
-            split_mode="first_line", line_separator=" ／ ",
+            split_mode="first_line", line_separator=" ／ ", middle_text=middle,
         ))
         return doc
 

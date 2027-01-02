@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 from ...core.identity import canonical_target
 from ...telegram.title_history import TitleHistoryEntry
 from ..components.history_table import stretch_history_columns, style_history_table
-from ..components.primitives import ElidedLabel, PageHeader, Panel
+from ..components.primitives import ElidedLabel, EmptyState, MetricTile, PageHeader, Panel
 from ..components.scan_scope import ScanScopeBar
 from ..source_names import source_display_ids, source_display_name
 from ..icons import get_svg_icon
@@ -74,6 +74,7 @@ class MessageManagerPage(QWidget):
     download_stop_requested = Signal()
     forward_requested = Signal()
     forward_stop_requested = Signal()
+    forward_checkpoint_reset_requested = Signal()
 
     TABS = (
         ("title", "视频标题管理", "title"),
@@ -87,7 +88,7 @@ class MessageManagerPage(QWidget):
         "title": "读取已发媒体消息，生成 Album 标题并在线写回。",
         "toc": "提取每组标题与消息链接，汇总成带超链接的目录消息。",
         "download": "读取来源中的媒体文件，按类型勾选并下载到本地目录。",
-        "forward": "读取来源消息，按原样转发或作为副本发送到目标。",
+        "forward": "读取来源消息，按含来源 / 去引用普通转发或合并转发发送到目标。",
         "history": "查看本地目录与标题操作历史，可勾选并回退标题写回。",
     }
 
@@ -108,6 +109,7 @@ class MessageManagerPage(QWidget):
         self._resolve_names = resolve_names
         self._resolved_names: dict[str, dict[str, str]] = {}
         self._syncing = False
+        self._forward_checkpoint_seen = 0
         self._current_tab = "toc"
         self._history_entries: list[TitleHistoryEntry] = []
         self._build_ui()
@@ -120,7 +122,12 @@ class MessageManagerPage(QWidget):
         root.setSpacing(0)
 
         self.header = PageHeader("工作区", "消息管理")
-        self.header.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["md"], SPACE["xs"])
+        self.header.setContentsMargins(10, 2, 10, 1)
+        # The top header bar already shows "消息管理 · 分类"; keep the big title
+        # hidden and show only the one-line active-category hint below it.
+        self.header.eyebrow.hide()
+        self.header.title.hide()
+        self.header.subtitle.setWordWrap(False)
         self.stop_buttons: dict[str, QPushButton] = {}
         self.pause_buttons: dict[str, QPushButton] = {}
         all_pages = (
@@ -148,6 +155,23 @@ class MessageManagerPage(QWidget):
             preview_panel = getattr(page, "preview_panel", None)
             if preview_panel is not None and hasattr(preview_panel, "title_label"):
                 preview_panel.title_label.hide()
+            # Strip the double card framing: the page-level panel and the embedded
+            # preview panel previously stacked two 20px/10px white borders.
+            scroll = getattr(page, "scroll", None)
+            scroll_widget = scroll.widget() if hasattr(scroll, "widget") else None
+            if scroll_widget is not None and scroll_widget.layout() is not None:
+                scroll_widget.layout().setContentsMargins(4, 0, 4, 0)
+                scroll_widget.layout().setSpacing(0)
+            elif page.layout() is not None:
+                page.layout().setContentsMargins(4, 0, 4, 0)
+            inner_preview = preview_panel if preview_panel is not None else None
+            if inner_preview is None and hasattr(page, "info_splitter"):
+                inner_preview = page.info_splitter.widget(0)
+            if inner_preview is not None:
+                inner_preview.setProperty("embedded", "true")
+                if inner_preview.layout() is not None:
+                    inner_preview.layout().setContentsMargins(0, 0, 0, 0)
+                    inner_preview.layout().setSpacing(4)
             empty_state = getattr(page, "empty_state", None)
             if empty_state is not None:
                 # Keep the embedded empty state vertically centered in the
@@ -157,73 +181,93 @@ class MessageManagerPage(QWidget):
                 empty_state.layout().setAlignment(Qt.AlignmentFlag.AlignVCenter)
         root.addWidget(self.header)
 
-        # Step 1: one shared source + scan scope for both follow-up actions.
-        scan_card = Panel("第 1 步 · 选择来源与扫描范围", padding=(SPACE["sm"], SPACE["sm"], SPACE["sm"], SPACE["sm"]))
-        scan_card.body.setSpacing(SPACE["xs"])
+        # Step 1: one compact source + scan card (1 row wide, 2 rows narrow).
+        scan_card = Panel("第 1 步 · 选择来源与扫描范围", padding=(8, 4, 8, 4))
+        scan_card.layout().setSpacing(2)
+        scan_card.body.setSpacing(3)
+        self.scan_card = scan_card
 
-        source_row = QHBoxLayout()
-        source_row.setContentsMargins(0, 0, 0, 0)
-        source_row.setSpacing(SPACE["xs"])
-        source_lbl = QLabel("频道/超级群")
-        source_lbl.setObjectName("mutedLabel")
-        source_lbl.setFixedWidth(92)
-        # Hidden combo keeps the two sub-pages and the shared card in sync,
-        # while the visible card mirrors the upload page's target presentation.
+        self._source_lbl = QLabel("频道/超级群")
+        self._source_lbl.setObjectName("mutedLabel")
+        self._source_lbl.setFixedWidth(80)
+        # Hidden combo keeps the sub-pages and the shared card in sync.
         self.source_combo = QComboBox()
         self.source_combo.setPlaceholderText("选择本地记录中的目标，或点击右侧查找…")
         self.source_combo.hide()
         self.source_name_label = ElidedLabel("未选择来源")
         self.source_name_label.setObjectName("sectionTitle")
         self.source_name_label.setContentsMargins(0, 0, 0, 0)
+        self.source_name_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.source_name_label.setMinimumWidth(80)
+        self.source_ids_label = ElidedLabel()
+        self.source_ids_label.setObjectName("mutedLabel")
+        self.source_ids_label.setMinimumWidth(40)
+        self.source_ids_label.setMaximumWidth(128)
+        self.source_ids_label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        self.source_ids_label.hide()
         self.pick_source_button = QPushButton("选择来源…")
         self.pick_source_button.setObjectName("secondaryButton")
+        self.pick_source_button.setProperty("denseScan", "true")
         self.pick_source_button.setIcon(get_svg_icon("search", 12, 12))
         self.pick_source_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.pick_source_button.setToolTip("与上传目标相同的选择方式：在线搜索、常用/最近目标或手动填写 ID")
         self.pick_source_button.clicked.connect(self._shared_pick_clicked)
-        source_row.addWidget(source_lbl)
-        source_row.addWidget(self.source_name_label, 1)
-        source_row.addWidget(self.pick_source_button)
-        scan_card.body.addLayout(source_row)
-
-        self.source_ids_label = ElidedLabel()
-        self.source_ids_label.setObjectName("monoLabel")
-        self.source_ids_label.setContentsMargins(92 + SPACE["xs"], 0, 0, 0)
-        scan_card.body.addWidget(self.source_ids_label)
 
         self.scan_bar = ScanScopeBar()
         self.scan_bar.setToolTip("全部扫描 / 按日期范围 / 最近 N 条消息或 N 组媒体")
+        self.scan_bar.scope_label.hide()
         self.extract_button = QPushButton("提取分组与链接")
         self.extract_button.setObjectName("primaryButton")
-        self.extract_button.setIcon(get_svg_icon("edit", 13, 13))
+        self.extract_button.setProperty("denseScan", "true")
+        self.extract_button.setIcon(get_svg_icon("refresh", 13, 13))
         self.extract_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.extract_button.clicked.connect(self._extract_clicked)
+        self.extract_button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.extract_button.customContextMenuRequested.connect(self._scan_context_menu)
         self.options_toggle = QPushButton("参数设置")
         self.options_toggle.setObjectName("secondaryButton")
+        self.options_toggle.setProperty("denseScan", "true")
         self.options_toggle.setIcon(get_svg_icon("sliders", 12, 12))
         self.options_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.options_toggle.setToolTip("打开「设置」中对应栏目的默认参数（目录 / 标题 / 下载 / 转发）")
         self.scan_status = ElidedLabel("选择来源与扫描范围后，提取分组与链接")
         self.scan_status.setObjectName("mutedLabel")
+        self.scan_status.setMinimumWidth(140)
+        self.scan_status.setMaximumWidth(440)
+        self.scan_status.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        self.scan_status.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        scan_card.header.addWidget(self.scan_status, 0)
+
+        self._top_source_widget = QWidget()
+        self._top_source_layout = QHBoxLayout(self._top_source_widget)
+        self._top_source_layout.setContentsMargins(0, 0, 0, 0)
+        self._top_source_layout.setSpacing(4)
+        scan_card.body.addWidget(self._top_source_widget)
+
         scan_row = QHBoxLayout()
         scan_row.setContentsMargins(0, 0, 0, 0)
-        scan_row.setSpacing(SPACE["xs"])
-        scan_row.addWidget(self.scan_bar)
+        scan_row.setSpacing(4)
+        scan_row.addWidget(self.scan_bar, 1)
         scan_row.addWidget(self.extract_button)
         scan_row.addWidget(self.options_toggle)
-        scan_row.addWidget(self.scan_status, 1)
         self.scan_row = scan_row
         scan_card.body.addLayout(scan_row)
+        self._source_split_narrow = None
+        self._set_compact_source_split(True)
         root.addWidget(scan_card)
 
-        # Step 2: after scanning, choose to edit titles or generate a directory.
-        action_card = Panel("第 2 步 · 扫描后选择处理方式", padding=(SPACE["sm"], SPACE["sm"], SPACE["sm"], SPACE["sm"]))
-        action_card.body.setSpacing(SPACE["xs"])
-        seg_frame = QFrame()
+        # Categories moved to the sidebar flyout: the workbench body is pure preview.
+        action_card = Panel("第 2 步 · 扫描后选择处理方式", padding=(2, 0, 2, 2))
+        action_card.title_label.hide()
+        action_card.layout().setSpacing(0)
+        action_card.body.setContentsMargins(0, 0, 0, 0)
+        action_card.body.setSpacing(0)
+        seg_frame = QFrame(self)
         seg_frame.setObjectName("segmentedFrame")
+        seg_frame.setFixedWidth(196)
         seg_frame.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         seg_layout = QHBoxLayout(seg_frame)
-        seg_layout.setContentsMargins(3, 3, 3, 3)
+        seg_layout.setContentsMargins(0, 0, 0, 0)
         seg_layout.setSpacing(2)
 
         self.tab_buttons: dict[str, QPushButton] = {}
@@ -236,8 +280,10 @@ class MessageManagerPage(QWidget):
             button.clicked.connect(lambda _checked=False, tab=key: self.set_current_tab(tab))
             seg_layout.addWidget(button)
             self.tab_buttons[key] = button
-        seg_layout.addStretch(1)
-        action_card.body.addWidget(seg_frame, 0, Qt.AlignmentFlag.AlignLeft)
+        # Never placed into the page layout: buttons are reparented into the
+        # sidebar category flyout by MainWindow (and stay hidden otherwise).
+        self.seg_frame = seg_frame
+        seg_frame.hide()
 
         self.stack = _CompactStack()
         self.stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -254,6 +300,28 @@ class MessageManagerPage(QWidget):
         action_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         root.addWidget(action_card, 1)
 
+        # QStackedWidget/QStackedLayout default 9px margins eat 18px on each side.
+        self.stack.layout().setContentsMargins(0, 0, 0, 0)
+        self.content_stack.layout().setContentsMargins(0, 0, 0, 0)
+        # Pin embedded footer panels to their natural height inside splitters.
+        for info_bar in (self.download_page.info_bar, self.forward_page.info_bar):
+            info_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        for index, footer in enumerate((
+            self.title_page.apply_button.parentWidget(),
+            self.toc_page.send_button.parentWidget(),
+            self.download_page.info_bar,
+            self.forward_page.info_bar,
+        )):
+            host_layout = footer.parentWidget().layout() if footer.parentWidget() is not None else None
+            if host_layout is not None:
+                # Download/forward pages already carry a 4px outer layout margin;
+                # their footer_host therefore needs 0 left/right inset to align.
+                side = 0 if index >= 2 else 4
+                host_layout.setContentsMargins(side, 2, side, 4)
+                if index >= 2:
+                    host_layout.setAlignment(footer, Qt.AlignmentFlag.AlignBottom)
+
         self.options_toggle.clicked.connect(self._request_settings)
         self.title_page.open_settings_requested.connect(lambda: self.open_settings_requested.emit("title"))
         self.toc_page.open_settings_requested.connect(lambda: self.open_settings_requested.emit("toc"))
@@ -265,24 +333,64 @@ class MessageManagerPage(QWidget):
         self.forward_page.stop_requested.connect(self._forward_stop_clicked)
         self.forward_page.busy_changed.connect(lambda busy: self._on_page_busy("forward", busy))
 
+    def _set_compact_source_split(self, narrow: bool):
+        """Merge source + scan on one line when wide; two clean rows when narrow."""
+        self._source_split_narrow = bool(narrow)
+        ids_visible = not self.source_ids_label.isHidden()
+        source_widgets = (
+            self._source_lbl, self.source_name_label,
+            self.source_ids_label, self.pick_source_button,
+        )
+        if narrow:
+            for widget in source_widgets:
+                self.scan_row.removeWidget(widget)
+            self._top_source_layout.addWidget(source_widgets[0], 0)
+            self._top_source_layout.addWidget(source_widgets[1], 1)
+            self._top_source_layout.addWidget(source_widgets[2], 0)
+            self._top_source_layout.addWidget(source_widgets[3], 0)
+            self._top_source_widget.show()
+        else:
+            for widget in source_widgets:
+                self._top_source_layout.removeWidget(widget)
+            for index, widget in enumerate(source_widgets):
+                self.scan_row.insertWidget(index, widget, 1 if index == 1 else 0)
+            self._top_source_widget.hide()
+        self.source_ids_label.setVisible(ids_visible)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        narrow = self.width() < 1040
+        if getattr(self, "_source_split_narrow", None) is not narrow:
+            self._set_compact_source_split(narrow)
+
     def _build_history_widget(self) -> QWidget:
-        """Compact operation-history table matching the reference style."""
-        host = QWidget()
-        layout = QVBoxLayout(host)
-        layout.setContentsMargins(0, 0, 0, 0)
+        """Compact operation-history card matching the title management style."""
+        wrapper = QWidget()
+        outer = QVBoxLayout(wrapper)
+        outer.setContentsMargins(4, 0, 4, 0)
+        outer.setSpacing(0)
+
+        host = Panel("", padding=(SPACE["sm"], SPACE["sm"], SPACE["sm"], SPACE["sm"]))
+        layout = host.body
         layout.setSpacing(SPACE["xs"])
 
         head = QHBoxLayout()
         head.setContentsMargins(0, 0, 0, 0)
         head.setSpacing(SPACE["xs"])
-        self.history_status = QLabel("勾选未回退的标题写回记录，可一键恢复写回前的标题。")
+        self.chip_history_total = MetricTile("总记录", compact=True)
+        self.chip_history_open = MetricTile("可回退", compact=True)
+        self.chip_history_done = MetricTile("已回退", compact=True)
+        for tile in (self.chip_history_total, self.chip_history_open, self.chip_history_done):
+            head.addWidget(tile)
+        head.addSpacing(SPACE["xs"])
+        self.history_status = ElidedLabel("勾选未回退的标题写回记录，可一键恢复写回前的标题。")
         self.history_status.setObjectName("mutedLabel")
         self.btn_history_refresh = QPushButton("刷新")
-        self.btn_history_refresh.setObjectName("secondaryButton")
+        self.btn_history_refresh.setObjectName("compactButton")
         self.btn_history_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_history_refresh.clicked.connect(self.history_requested.emit)
         self.btn_history_revert = QPushButton("回退所选")
-        self.btn_history_revert.setObjectName("primaryButton")
+        self.btn_history_revert.setObjectName("compactButton")
         self.btn_history_revert.setEnabled(False)
         self.btn_history_revert.clicked.connect(self._revert_selected_history)
         head.addWidget(self.history_status, 1)
@@ -295,8 +403,22 @@ class MessageManagerPage(QWidget):
         style_history_table(self.history_table)
         stretch_history_columns(self.history_table, fixed={0: 42, 1: 96, 4: 76})
         self.history_table.itemChanged.connect(self._on_history_item_changed)
-        layout.addWidget(self.history_table, 1)
-        return host
+
+        self.history_empty = EmptyState(
+            "history", "还没有标题写回记录",
+            "完成一次标题写回后，这里会列出原始标题与新标题，可勾选并一键回退。",
+            compact=True,
+        )
+        self.history_empty.setMaximumHeight(16777215)
+        self.history_empty.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.history_empty.layout().setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        self.history_stack = QStackedWidget()
+        self.history_stack.addWidget(self.history_empty)
+        self.history_stack.addWidget(self.history_table)
+        self.history_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        layout.addWidget(self.history_stack, 1)
+        outer.addWidget(host, 1)
+        return wrapper
 
     def set_history_entries(self, entries: Sequence[TitleHistoryEntry]):
         """Populate the inline history table from local title write-back records."""
@@ -323,8 +445,19 @@ class MessageManagerPage(QWidget):
                 if item is not None:
                     item.setData(_HISTORY_ENTRY_ROLE, entry.id)
         self.history_table.blockSignals(False)
+        self.history_stack.setCurrentWidget(
+            self.history_table if self._history_entries else self.history_empty
+        )
         self.history_status.setText(
             f"本地共 {len(self._history_entries)} 条标题写回记录，勾选未回退项即可恢复原标题。"
+            if self._history_entries else "勾选未回退的标题写回记录，可一键恢复写回前的标题。"
+        )
+        self.chip_history_total.set_value(str(len(self._history_entries)))
+        self.chip_history_open.set_value(
+            str(sum(1 for entry in self._history_entries if not entry.reverted))
+        )
+        self.chip_history_done.set_value(
+            str(sum(1 for entry in self._history_entries if entry.reverted))
         )
         self._on_history_item_changed()
 
@@ -426,9 +559,10 @@ class MessageManagerPage(QWidget):
                     other._source_changed()
         finally:
             self._syncing = False
-            reset = getattr(self.download_page, "reset_source_info", None)
-            if callable(reset):
-                reset()
+            for page in (self.download_page, self.forward_page):
+                reset = getattr(page, "reset_source_info", None)
+                if callable(reset):
+                    reset()
 
     def _source_names_for(self, target: dict, key: str) -> dict[str, str]:
         names: dict[str, str] = {}
@@ -455,15 +589,20 @@ class MessageManagerPage(QWidget):
         target = self.source_combo.currentData()
         if not isinstance(target, dict) or not target.get("chat_id"):
             self.source_name_label.setText("未选择来源")
+            self.source_name_label.setToolTip("")
             self.source_ids_label.setText("")
+            self.source_ids_label.hide()
             return
         key = _target_key(target)
         names = self._source_names_for(target, key)
         display = source_display_name(target, names)
         ids = source_display_ids(target)
+        compact = f"· {target['chat_id']}"
         self.source_name_label.setText(display)
         self.source_name_label.setToolTip(f"{display}\n{ids}" if ids else display)
-        self.source_ids_label.setText(ids)
+        self.source_ids_label.setText(compact)
+        self.source_ids_label.setToolTip(ids)
+        self.source_ids_label.show()
 
     def _shared_source_changed(self, *_args):
         if self._syncing:
@@ -535,9 +674,36 @@ class MessageManagerPage(QWidget):
     def _shared_pick_clicked(self):
         if self.current_tab() == "history":
             return
-        target = self.source_combo.currentData()
-        mode = "channel" if isinstance(target, dict) and target.get("target_mode") == "channel" else "forum_topic"
-        self.pick_source_requested.emit(mode)
+        self.pick_source_requested.emit("all")
+
+    def set_forward_checkpoint_seen(self, raw_seen: int) -> None:
+        """Reflect a saved forward-scan checkpoint on the shared scan button."""
+        self._forward_checkpoint_seen = max(0, int(raw_seen or 0))
+        self._refresh_forward_scan_label()
+
+    def _refresh_forward_scan_label(self) -> None:
+        if self.current_tab() != "forward":
+            return
+        if self._forward_checkpoint_seen > 0:
+            self.extract_button.setText("从断点继续读取")
+            self.extract_button.setToolTip(
+                f"从上次中断处继续读取（已扫描 {self._forward_checkpoint_seen} 条）；"
+                "右键菜单可放弃断点并从头读取。"
+            )
+        else:
+            self.extract_button.setText("读取消息列表")
+            self.extract_button.setToolTip("")
+
+    def _scan_context_menu(self, position):
+        if self.current_tab() != "forward" or self._forward_checkpoint_seen <= 0:
+            return
+        from PySide6.QtWidgets import QMenu  # noqa: PLC0415
+
+        menu = QMenu(self)
+        action = menu.addAction("放弃扫描断点，从头读取")
+        chosen = menu.exec(self.extract_button.mapToGlobal(position))
+        if chosen is action:
+            self.forward_checkpoint_reset_requested.emit()
 
     def _extract_clicked(self):
         tab = self.current_tab()
@@ -618,6 +784,7 @@ class MessageManagerPage(QWidget):
             self._sync_shared_scan(page)
         self.scan_status.setText(page.step1_status.text())
         self._on_page_busy(tab, bool(getattr(page, "_busy", False)))
+        self._refresh_forward_scan_label()
 
     def current_tab(self) -> str:
         return self._current_tab
@@ -641,6 +808,8 @@ class MessageManagerPage(QWidget):
 
     def refresh_theme(self):
         """Refresh embedded glyphs on theme switch."""
+        self.extract_button.setIcon(get_svg_icon("refresh", 13, 13))
         for page in (self.title_page, self.toc_page, self.download_page, self.forward_page):
             if hasattr(page, "refresh_theme"):
                 page.refresh_theme()
+        self.history_empty.refresh_theme()

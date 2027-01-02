@@ -1,5 +1,291 @@
 # 更新记录
 
+## 2.5.64-workbuddy
+
+- `primitives.py`：`NavItem` 窄栏 `_compact_height=52`（图标 top+6 高 20、文字区 `compact_label_rect` top+28 高≥14 居中，11px 字），`_compact_badge_pill` 实色圆角数字角标位于图标右上肩；`NavList` 分组 spacer 窄栏 6px、行间距 1px、左右边距 4px；`RoundedSpinBox` 边框改 `border_subtle`/focus `accent`。
+- `sidebar.py`：永久窄栏模式（`set_collapsed(...)` 恒 `collapsed=True`、`setFixedWidth(72)`，`collapse_btn` 恒隐藏），品牌区仅显示居中 `brand_mark`，账号文字列/状态圆点/版本号隐藏，头像与主题按钮经 Fixed-0 spacer 精确居中；`status_box` `compact="true"`，头像改 32×32 逻辑尺寸并按 `devicePixelRatioF()` 生成物理像素 `QPixmap`（`setDevicePixelRatio`）原生分辨率抗锯齿绘圆，`showEvent` 按实际屏幕 DPR 重绘；品牌容器 `sidebarBrandBox`、导航 `navList`、底部容器 `sidebarFooter` 背景透明继承 `sidebarFrame`（修复底部 `bg_base` 色块接缝）。
+- `main_window.py`：右侧 `work_column` 顶部固定 32px `appHeaderBar`（`header_page_label` 面包屑 + 右侧 `headerAccountChip` 含状态点/完整昵称/完整 `@用户名`/`header_login_btn`）；`_sync_sidebar_density` 与 `_toggle_sidebar_collapsed` 恒保持 72px 窄栏；新增消息管理分类浮层 `_mm_flyout`（`mmCategoryFlyout`，宽 196，包含 reparent 自 `message_manager.tab_buttons` 的 5 个分类按钮，点击 `mm_item` 开合、切分类后关闭、点击外部或切其他主导航行自动关闭，`eventFilter`/`resizeEvent` 维护定位），顶栏标题 `_sync_header_page_title` 显示 `消息管理 · 当前分类`；`_apply_native_window_chrome` DWM attr 20/19 深色标题栏、attr 33 圆角。
+- `message_manager.py`：分类移入侧栏后正文零常驻标签行（`seg_frame` 隐藏仅存 `tab_buttons` 字典，`action_card` 标题标签隐藏且布局高度 0）；页头仅留单行副标题说明（`eyebrow`/`title` 隐藏，`subtitle` 不换行）；`scan_card` 边距 `(8,4,8,4)`、`scan_status` 移入卡片 `header` 右侧，宽（`width >= 1040`）时来源 4 控件与 `scan_bar`/`extract_button`/`options_toggle` 合并为同一 `scan_row` 单行（`_set_compact_source_split`），窄时两行且 `extract/options` 始终为 `scan_row` 直接子项保持顺序契约；隐藏 `scan_bar.scope_label`、按钮 `denseScan="true"` 紧凑内边距；内嵌页 `scroll_widget` 与 `download/forward` 根布局统一 `(4,0,4,0)` 边距 + `spacing=0`，内嵌预览卡 `embedded="true"` 去双层卡片框与内边距，`stack`/`content_stack` 布局默认 9px 边距清零，底部 footer 宿主统一底边距 4 且 `info_bar` 固定高度底对齐（四页预览卡与 footer 位置/尺寸严格一致）；`history` 容器边距同步。
+- `theme.py` / `assets.py`：新增 `_polish_modern_v2564` 覆盖层（浅 hairline 卡片、无边框 tonal 按钮、纯色 `#primaryButton`、`_mmCategoryFlyout` 左对齐菜单与选中高亮样式、`surfaceCard[embedded="true"]` 透明无边框、`denseScan` 紧凑按钮、侧栏容器透明规则、`modeOptionCheck` 去底色条 + SVG 圆环、内置标题 `QGroupBox`、顶栏与账号胶囊样式；移除所有会破坏 `NoButtons` 行框宽度的 `QAbstractSpinBox` 框体 QSS）；`assets.py` 增 `spin-up`/`spin-down` SVG 备用。
+- `inflight.py`：垂直 sizePolicy 改 `Ignored`，保证 880×580 最小窗口下工作区纵向滚动最大值仍为 0。设置页 `staging_cleanup_days` 与三个缓存上限改用 `RoundedSpinBox`。
+- 测试：`test_narrow_rail_v2564.py` 更新永久窄栏断言并新增侧栏分类浮层与预览扩容断言；同步 `test_enhanced_ui.py`、`test_login_status.py`、`test_ui_polish_v2563.py` 断言；版本同步 `2.5.64-workbuddy`。
+
+## 2.5.63-workbuddy
+
+- `telegram_target_editor.py`：`QFormLayout` 改 4 列 `QGridLayout` 两列并排（0/1/2/3 列），`target_mode` 宽 128~200、三个输入框 min 164 / max 280，`_update_visibility` 同步切换 label/field 显隐。
+- `cards.py`：`StatCard` 增加 `compact: bool = False` 参数（紧凑边距 12/9、spacing 3、`value_label` property `compact="true"`、副标题不换行）；`history.py` 三卡传 `compact=True`；`theme.py` `_polish_v263` 增加 `QLabel#statValue[compact="true"]` 19px 样式与 `scanScopeMode/Unit/Count` 下拉内边距收窄规则。
+- `main_window.py`：`_sync_sidebar_density` 改为始终 `nav_sidebar.set_collapsed(False)`；`workspace_scroll` 横向 `ScrollBarAlwaysOff`；`stack` 水平 sizePolicy 改 `Ignored` 防外层撑宽。`home.py` `task_metrics` 分隔符改 `" · "` 避免窄宽溢出。
+- `scan_scope.py`：`_fit_combo_width` 先 `ensurePolished()` 再按 `sizeHint().width() - widest` 实测 QSS chrome 计算固定宽（`max(116, widest + chrome + 6)`），`scope_label` 固定 80、`count_spin` 固定 108。
+- `message_manager.py`：`source_lbl` 宽 80，`source_name_label` 改 `Expanding` + `addWidget(..., 1)`、minW 80，移除 `source_row` 末尾多余 `addStretch`；`scan_bar` 移到独立 `scope_row`，`extract_button`/`options_toggle` 留在 `self.scan_row` 左对齐（保持 `scan_row` 索引顺序与按钮同排断言）。
+- 测试：新增 `tests/test_ui_polish_v2563.py`；`test_ui_refresh_regressions.py` 侧栏折叠与工作区横向滚动断言同步更新；版本同步 `2.5.63-workbuddy`。
+
+## 2.5.62-workbuddy
+
+- 防横向截断：10 个设置子面板与 `upload.py` 的 `QScrollArea` 统一 `setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)`；`message_manager.py` 将 `scan_status` 移到独立状态行；`scan_scope.py` 下拉宽度按 `fontMetrics` 计算；`main_window.py` `stack.setMinimumWidth(0)`；`environment_license_panel.py` `repo_link.setWordWrap(True)`。
+- 悬浮窗：`gui/floating_monitor.py` 重写为四行信息架构 + `paintEvent` 圆角抗锯齿卡片（支持浅色/深色 `THEME`）+ 文字小按钮（`compact_button`/`open_main_button`/`hide_button`，避开 `close_button` 命名）+ `set_compact`/`toggle_compact` 双击折叠 + `refresh_theme()` 并接入 `main_window.refresh_theme`；`theme.py` 新增 `floatingMonitor`/`floatingProgress`/`floatingChipButton` QSS。
+- 设置页：`gui/pages/settings.py` 增加 `_SettingsNavDelegate` 与 `_DIRTY_NAV_ROLE` 绘制未保存橙点（`nav_list` 宽 164、横向禁滚）；底部 `settingsSaveBar` 吸底卡片，`btn_save` 显示脏分类数、`btn_revert` 改「放弃更改」。`upload_panel.py` 顶栏合并、按钮改名 `视频参数/图片参数/混合参数`、数字框恢复 `UpDownArrows`。
+- 标题样式：`caption_styles.py` `CaptionStyleRow` 保留 `QCheckBox` 字典接口，样式改 `captionStyleChip` 胶囊开关；`directory_title_panel.py` 预览改 `previewCard` 卡片（`title_preview_label.text()` 格式保持不变）。
+- 未确认与概览：`inflight.py` 外边距收窄、手动 5 按钮分两行、历史标题说明更新；`theme.py` `assets.py` 新增 `radio-unchecked`/`radio-checked` 矢量 SVG（`_mode_radio_indicator` 带无资源回退）；`home.py` 快捷操作改 `compactButton`、3+3 卡片 `resizeEvent` 自适应折行、去重复信号连接；版本同步 `2.5.62-workbuddy`。
+
+## 2.5.61-workbuddy
+
+- B 组转发防重复：`telegram/message_forward.py` 新增 `ForwardResult.uncertain` / `partial_albums`，`_is_uncertain_submit_error` 区分「提交结果未确认」（超时、断连、5xx 等）与确定性业务错误；删除非 Album 超时逐条重发；未确认批次与部分送达 Album 的已发源 ID 写入 `done_ids` / `on_batch_done`；`gui/main_window.py` `_forward_finished` 检测未确认或部分 Album 时取消自动关窗并弹出防重复指引。
+- A 组自动重发与结案：新增 `upload/history_store.py`（per-path `RLock` + `mutate_json` / `SKIP_WRITE`）、`upload/resend_service.py`（Qt-free `settle_auto_resend_records`、`AutoResendBatch`）、`gui/review_worker.py`（`ReviewTaskWorker`）；`upload/auto_resend.py` 增加 `refund_attempt` 与 `normalize_root` 规范化；`main_window.py` `_reconcile_inflight` / `_auto_resend_unresolved` 后台执行（保留 `_run_sync=True` 测试入口），`_apply_auto_resend_outcomes` 一次性批量 `queue.refresh_reviews`；`upload/queue_store.py` `_review_updates` 支持记录列表并批量匹配 `NEEDS_REVIEW` 任务。
+- C 组状态与限流：`gui/pages/inflight.py` 历史状态优先读 `resolved`（人工缺省 True、自动回退关键词），手动/自动「未处理」计数合并，`_item_paths` / `_summary` / `_source_text` / `_target_text` 委托 `resend_service`；二选一改为 `QRadioButton` 并在 `gui/theme.py` 增加 `QRadioButton#modeOptionCheck` 样式；`telegram/rate_limit.py` 增加 `_OTHER_WRITE_TYPES` 文案分支、`RequestPacer` 加 `RLock` 与 `interval` property、`call_paced` 的 `extra_wait` 仅首次附加。
+- D 组去冗余与目录清理：`config/paths.py` 新增 `format_version_label` / `format_window_title`，`gui/main_window.py` `_window_title` 与 `gui/components/sidebar.py` `version_label` 统一调用（移除两份硬编码映射）；`source-release/make_source_zip.py` 改为读取 `VERSION`；225 个旧构建目录移至仓库外 `archive-tdlib-builds/`，7 个根目录临时截图同步归档。
+- 测试：更新 `tests/test_message_forward.py`、`tests/test_auto_resend.py`、`tests/test_audit_regressions.py`、`tests/test_inflight_two_columns.py`、`tests/test_forward_pacing_unified.py`，覆盖部分 Album 续转不重复不拆组、超时绝不逐条重发、失败退回预算、需重扫标黄、批量恢复匹配、resolved 优先、extra_wait 单次与编辑类限流文案；版本同步 `2.5.61-workbuddy`。
+
+## 2.5.60-workbuddy
+
+- 核对页两栏改为等宽（1:1）并调换位置：左「自动处理记录」、右「手动处理记录」。
+- 两栏「刷新列表」按钮统一移到卡片顶部标题行；选择框在上、处理记录在下，`QCheckBox#modeOptionCheck` 勾选框指示器与提示文字统一为 13px。
+- 自动处理历史与人工处理历史均支持双击行查看完整详情（`_show_history_entry`），详情文本可选中复制。
+- `tests/test_inflight_two_columns.py` 新增等宽/位置/顶部刷新与自动历史双击详情用例；`VERSION`、`sidebar.py`、`main_window.py`、`RELEASE_NOTES.md`、`source-release/make_source_zip.py` 同步至 `2.5.60-workbuddy`。
+
+## 2.5.59-workbuddy
+
+- 核对页双栏二选一：`gui/pages/inflight.py` 改为左右两栏（7:5），左「手动处理记录」卡片内置 `manual_mode_check` 与待核对表（`self.table`）、人工处理历史表（`self.manual_history_table`）及全部手动操作按钮，右「自动处理记录」卡片内置 `auto_resend_check` 与系统自动重发历史（`self.auto_history_table`）及「刷新」；移除顶部紫色策略条与 `_show_history_dialog` 弹窗，`_on_mode_changed` 保证两卡互斥且始终选中一项；`gui/theme.py` 新增 `QCheckBox#modeOptionCheck` 统一选择条样式。
+- 状态标签：三张表首列「处理状态」以 `THEME.success_bg/success_text` 渲染绿色「已处理」、`THEME.warning_bg/warning_text` 渲染黄色「未处理」；自动历史中「达到上限」「结案失败」判定为未处理；`refresh_theme` 同步重绘状态颜色。
+- 人工处理历史：`upload/manual_review.py` 新增 `load_history` / `append_history`（`data/state/manual_review_history.json`，保留 200 条）；`gui/main_window.py` `_reconcile_inflight` 成功后写入人工处理动作。
+- 布局收紧：底部操作按钮全部并入手动处理栏并紧凑左对齐；`_apply_column_visibility` 按各表实际宽度隐藏次要列；`self.table` 首列新增「处理状态」并携带 UserRole，其余列顺延一位；页面 `sizePolicy` 设为水平 Ignored，避免宽表撑大共享页面栈导致其他页面最小尺寸溢出。
+- 测试：`tests/test_inflight_two_columns.py` 覆盖双栏标题、互斥二选一、操作按钮归属、人工历史容量与绿/黄状态；`VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py` 同步至 `2.5.59-workbuddy`。
+
+## 2.5.58-workbuddy
+
+- 移除中间目标弹窗：删除 `gui/dialogs/target_dialog.py` 及其导出，`gui/main_window.py` 统一通过 `_pick_target` / `_remember_picked_target` 直接打开 `TargetPicker(target_mode="all")`；`_edit_target` 按媒体类型写回 `telegram.<kind>` 的活动目标字段、刷新扫描与标签，未变更目标仅刷新名称缓存。
+- 来源核对迁移：`gui/dialogs/target_picker.py` 新增 `source_mode` 与 `_confirm_selection` / `_source_verified`，选中来源后由 `TargetLookupWorker.verify_source` 在后台核对；`TargetRejected` 弹「来源不可用」提示，网络/超时错误回退缓存名称；状态文案去掉「返回上传目标窗口」。
+- 测试：`tests/test_source_selection.py` 改为 `SourceTargetPickerTests` 覆盖在线核对、离线回退、失效来源警告、后台线程、超时降级与普通群组；`tests/test_telegram_targets.py` 与 `tests/test_ui_refresh_regressions.py` 改为验证 `_pick_target` / `_edit_target` 的目标写入、取消与扫描失效。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py` 同步至 `2.5.58-workbuddy`。
+
+## 2.5.57-workbuddy
+
+- 统一目标选择：`gui/dialogs/target_dialog.py` 合并「查找频道…」「查找群组和话题…」为「查找目标…」并统一调用 `TargetPicker(target_mode="all")`；`gui/pages/title_editor.py`、`gui/pages/toc.py` 合并来源/发送目标拆分按钮为「查找目标…」「选择目标…」；`gui/pages/message_manager.py` 共享来源按钮直接请求 `all`；`gui/main_window.py` 三个来源/目标入口统一走合并选择器。
+- 常用目标：`gui/dialogs/target_picker.py` 将「常用群组」「固定此群组」及相关状态文案改为「常用目标」「固定此目标」，固定列表按最近目标/在线结果保留频道与普通群组类型；`RELEASE_NOTES.md`、`VERSION`、`sidebar.py`、`main_window.py`、`source-release/make_source_zip.py` 同步至 `2.5.57-workbuddy`。
+- 测试：更新 `tests/test_telegram_targets.py`、`tests/test_source_selection.py`、`tests/test_source_card.py`、`tests/test_title_editor.py`、`tests/test_directory_message.py`，新增常用目标频道直接选中回归。
+
+## 2.5.56-workbuddy
+
+- 核对策略迁移：`gui/pages/inflight.py` 新增「未确认结果按未发送处理，自动重发」复选框与策略横幅、自动处理记录查看对话框；`gui/preferences.py` 新增 `inflight_options` / `get_inflight_options` / `save_inflight_options`；`gui/settings/advanced_panel.py` 移除自动只读核对复选框；`resources/default_config.toml` 保留 `auto_reconcile` 作为旧配置迁移回退。
+- 静默自动重发：`upload/auto_resend.py` 新增 `resend_key` / `record_attempt` / `reset_key` / `reset_all_counts` / `load_history` / `append_history`（上限 2 次、历史 200 条，持久化 `data/state/auto_resend_state.json`）；`gui/main_window.py` 用 `_auto_resend_unresolved` 替换仅结案的 `_resend_unresolved_by_default`，结案后自动 `refresh_reviews` + `sync_reconciled_album` + `restore` + `set_paused(False)` 恢复队列，全程无对话框。
+- 测试：`tests/test_auto_resend.py` 新增 6 项回归（key 稳定性、次数上限、历史容量、页面选项持久化、静默结案与恢复、超限保留保护）；更新 `tests/test_qr_login_and_reconcile_option.py` 中高级面板断言。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.56-workbuddy`。
+
+## 2.5.55-workbuddy
+
+- 扫码登录：`config/loader.py` 新增 `LOGIN_QR_ENABLED`（`[login] qr_enabled`）；`telegram/tdlib_common.py` 的 `login()` 支持 `requestQrCodeAuthentication`、二维码链接回调、过期自动刷新、切换手机号与取消；`gui/dialogs/qr_login_dialog.py` 新增本地二维码渲染（`qrcode` + Pillow，离线）与登录链接对话框；`gui/events.py` 的 `AuthBridge` / `GuiConsoleUI` 增加 `qr_requested` / `qr_hidden` / `qr_mode`，`gui/main_window.py` 与 `gui/dialogs/target_picker.py` 接入扫码对话框；`gui/settings/telegram_panel.py` 新增登录方式单选；`requirements.txt` / `requirements-lock.txt` 增加 `qrcode`。
+- 上传核对开关：`config/loader.py` 新增 `UPLOAD_AUTO_RECONCILE`（`[upload_retry] auto_reconcile`）；`gui/settings/advanced_panel.py` 新增「上传待核对时自动只读核对」；`gui/main_window.py` 关闭时通过 `_resend_unresolved_by_default` 将待核对记录按未送达结案允许重发，并同步立即中断提示与「未确认上传」页说明。
+- 测试：`tests/test_qr_login_and_reconcile_option.py` 新增 6 项回归（扫码请求与链接展示、过期刷新、手机号模式、信号桥、离线二维码渲染、设置项读写）。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.55-workbuddy`。
+
+## 2.5.54-workbuddy
+
+- 转发进度断点：`telegram/forward_progress.py` 新增 `ForwardProgress` / `ForwardProgressStore` / `progress_key`，按 来源+话题+目标+话题+发送模式+勾选消息集合 生成任务标识，原子持久化到 `data/state/forward_progress.json`。
+- 转发后端：`telegram/message_forward.py` 新增 `ForwardPaused`、`ForwardResult.skipped_done`，`forward_messages` 支持 `already_forwarded` / `on_batch_done` / `pause`；Albums 整组记账，单条批逐项剔除已送达消息，每批成功立即回调写盘。
+- 暂停与续转：`gui/forward_worker.py` 新增 `pause_event` / `request_pause` / `paused` 信号，当前批完成后暂停；`gui/pages/message_forward.py` 新增「暂停」按钮、右键放弃进度菜单与 `set_paused`；`gui/main_window.py` 载入/写盘/清理进度，暂停、取消、失败时给出续转提示，全部成功清除进度。
+- 测试：`tests/test_forward_progress.py` 新增 5 项回归（key 稳定性、存储容错、断点跳过与逐批回调、Album 原子进度、暂停后续转不重复）。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.54-workbuddy`。
+
+## 2.5.53-workbuddy
+
+- 扫描断点续扫：`telegram/forward_checkpoint.py` 新增 `ForwardScanCheckpoint` / `ForwardCheckpointStore` / `checkpoint_key`，原子持久化到 `data/state/forward_scan_checkpoint.json`；`fetch_raw_messages` 新增 `checkpoint` / `on_checkpoint` 参数，限流超限或取消时保存游标、已收集 raw、raw_seen、active_album 与 group_keys，完成时清除。
+- GUI 集成：`gui/pages/message_manager.py` 新增 `set_forward_checkpoint_seen`、按钮右键放弃断点菜单与 `forward_checkpoint_reset_requested`；`gui/main_window.py` 启动时同步断点状态，扫描时按来源+话题+范围加载/失效断点，失败与取消后提示续扫。
+- 扫描失败提示：`_forward_failed` 扫描阶段标题改「读取消息列表失败」并附断点续扫指引。
+- 测试：`tests/test_forward_checkpoint.py` 新增 5 项回归（key 与失效、存储容错、限流中断后续扫与全量一致、取消中断与范围不匹配、跨页 Album 状态）。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.53-workbuddy`。
+
+## 2.5.52-workbuddy
+
+- 限流退避收敛：`telegram/rate_limit.py` 的 `RequestPacer.wait` 支持一次性 `extra`，`call_paced` 支持 `extra_wait` 并按 `@type` 区分转发/扫描提示文案；`telegram/message_forward.py` 移除 `current_interval` / `stable_batches` / `on_rate_limit` 第二套退避，节奏完全由 `call_paced` 单一负责。
+- Album 比例补等待：`forward_messages` 对 `len(batch) > opts.batch_size` 的 Album 批次计算 `pacer.interval * (len(batch)/opts.batch_size - 1)` 的一次性额外等待，不改变持久 `pacer.interval`。
+- 限流超限即停：`RateLimitWaitExceeded` 时整批记为失败并 `break`，不再发送后续批次。
+- 界面口径：`gui/settings/forward_options_panel.py` 更新节奏、自定义每批条数与间隔的 tooltip；`MAX_BATCH_SIZE` 与预设注释同步修正。
+- 测试：`tests/test_forward_pacing_unified.py` 新增 5 项回归（Album 比例等待、超限即停、单一退避、文案区分、零间隔 extra_wait）。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.52-workbuddy`。
+
+## 2.5.51-workbuddy
+
+- 自动只读核对：`upload/auto_reconcile.py` 新增 `verify_delivery` / `auto_reconcile_record` / `auto_reconcile_all`，基于 journal 的目标、message_ids 与 item_results 通过 TDLib `getMessage` 只读核实，全量存在则自动 `CONFIRMED` 结案，全部明确不存在则自动 `mark_not_sent`，部分存在或查询受限保守转人工；`gui/pages/inflight.py` 新增「自动核对 / 自动核对全部」按钮与后台线程信号，`gui/main_window.py` 在 `NEEDS_REVIEW` 后自动触发静默核对并同步队列与上传页。
+- 减少 UNKNOWN：`telegram/tdlib_common.py` 的中间 `persist_delivery` 由 `UNKNOWN` 改为同样受 `UNRESOLVED` 保护的 `SUBMITTED`；`wait_for_send_results` 取消分支增加 1.5 秒内已派发更新的结案宽限。
+- 限流识别：`telegram/send_result.py` 的 `flood_wait_seconds` 与 `SendRequestRejected.rate_limited`、`upload/delivery.py` 的 `flood_wait` / `album_retry_delay` 识别 TDLib `400: Too Many Requests: retry after N`，使 `TargetSendGate` 正确按目标冷却退避并允许整组限流重试。
+- 测试：`tests/test_auto_reconcile.py` 新增只读核对判定、结案失败保守保留、400 限流识别、SUBMITTED 保护等 13 项回归；关键回归 256 passed, 1 skipped。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.51-workbuddy`。
+
+## 2.5.50-workbuddy
+
+- 上传预览路径列：`gui/preview_tree.py` 新增 `elide_path_keep_filename` 与 `PathColumnDelegate`；`gui/pages/upload.py` 为第 3 列安装该委托，长路径省略前置目录而保留末尾文件名与扩展名，完整路径保留在 tooltip。
+- 测试：`tests/test_upload_inline_options_and_preview.py` 新增路径列省略策略与委托显示回归用例。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.50-workbuddy`。
+
+## 2.5.49-workbuddy
+
+- 限流容错：`telegram/rate_limit.py` 新增 `RateLimitWaitExceeded`（继承 `TDLibError` 且保留 `retry_after`），等待超过 `max_wait` 时给出明确的超时上限提示而非取消异常；`call_paced` 对只读查询白名单的 `TimeoutError` 重试 1~2 次（排除 `submitted=True` 与写请求）；`rate_limit_seconds` 对无秒数限流返回 `DEFAULT_NO_SECONDS_BACKOFF = 5.0`。
+- 转发修复：`telegram/message_forward.py` 通过 `on_rate_limit` 回调驱动外层退避，移除中文进度文本匹配；逐条核验仅对瞬时错误（超时/连接/5xx）触发，确定性拒绝直接整批记失败；`gui/pages/message_forward.py` 的 `forward_options()` 数值解析增加异常回退。
+- 偏好保存：`gui/settings/forward_options_panel.py` 与 `download_options_panel.py` 新增 `save_failed` 信号与 `can_save` 守卫，检查写盘返回值并在 `SettingsPage` 状态栏提示；`forward_options_panel.py` 预设模式下隐藏自定义输入框并显示「当前生效」节奏；设置页「转发方式」改为 `mode_display_label` 只读展示，发送模式统一由转发页维护并联动刷新。
+- 冗余清理：`resources/default_config.toml` 与 `config/loader.py` 删除死配置 `[forward]`、`[download] by_album/skip_existing`，`gui/settings/base.py` 移除未连接的 `changed` 信号；`gui/settings/advanced_panel.py` 新增「Telegram 限流与写回节奏」折叠区，可编辑 `title_edit_interval_seconds`、`history_scan_interval_seconds`、`rate_limit_max_wait_seconds`。
+- 测试：`tests/test_scan_rate_limit_backoff.py` 新增超时只读重试、写请求不重放、限流超时与无秒数退避用例；`tests/test_message_forward.py` 更新逐条核验条件并新增确定性错误不重试、自定义速度可见性断言；`tests/test_message_manager.py` 适配只读方式展示。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.49-workbuddy`。
+
+## 2.5.48-workbuddy
+
+- Album 整组原子转发：`telegram/message_forward.py` 重写 `forward_batches`，Album 单独成批、绝不按 `max_size` 拆分、不与单条或其他 Album 混批；`forward_messages` 对 Album 批次禁用逐条重试、禁用 `remove_caption`、整组受保护/部分失败时整组记失败；`fetch_raw_messages` 与 `forward_items` 保证扫描和筛选不会截断或残缺 Album。
+- 整组原子勾选：`gui/pages/message_forward.py` Album 子行移除 `ItemIsUserCheckable`，父行状态为唯一来源并强制同步所有子行，`selected_items()` 兜底剔除不完整 Album；`gui/dialogs/forward_detail_dialog.py` 新增 `readonly` 只读详情模式；相关提示与 `gui/settings/forward_options_panel.py` 说明同步更新。
+- 测试：`tests/test_message_forward.py` 新增 Album 不拆分/不混批、不逐条重试、受保护整组跳过、部分响应整组失败、副本保留说明、扫描与筛选不截断 Album、UI 整组勾选等回归用例。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.48-workbuddy`。
+
+## 2.5.47-workbuddy
+
+- 消息转发列表默认折叠与不勾选：`gui/pages/message_forward.py` 改用 `▸ Album`、默认 `Unchecked`，新增 `_expand_all_groups` / `_collapse_all_groups` 与「全部展开 / 全部折叠」按钮。
+- 扫描风控自动退避：`telegram/rate_limit.py` 的 `call_paced` 在限流等待后自动提高 `RequestPacer.interval`（最高 5 秒），连续 20 次成功后以 0.8 倍逐步恢复；`config/loader.py`、`resources/default_config.toml` 将 `history_scan_interval_seconds` 调为 0.5、`rate_limit_max_wait_seconds` 调为 1800。
+- 转发数量与速度：`telegram/message_forward.py` 将 `MAX_BATCH_SIZE` 收紧为 50，新增 `forward_batches` 保证连续同 Album 整组同批；新增 `CUSTOM_PACING`、`is_copyable_content_type`；`gui/settings/forward_options_panel.py` 新增自定义每批条数与间隔控件，`gui/pages/message_forward.py` 接入自定义参数。
+- 排除不可复制的服务/账单消息（含 `messageForumTopicCreated`），保证「普通转发（去引用）」输出与源消息分组、说明一致（副本不保留原作者/日期为 Telegram 接口限制）。
+- 测试：更新 `tests/test_message_forward.py`、`tests/test_album_merge.py`，新增 `tests/test_scan_rate_limit_backoff.py`。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.47-workbuddy`。
+
+## 2.5.46-workbuddy
+
+- 撤销「组标题显示图片所在文件夹名」：`gui/settings/upload_panel.py` 移除 `folder_name_check` 及配置读写，`core/album.py` 移除 `caption_folder_names` 与 `include_folder_names` 参数，`config/loader.py` 移除 `CAPTION_INCLUDE_FOLDER_NAMES`，`gui/pages/upload.py`、`gui/dialogs/caption_dialog.py`、`upload/queue.py` 移除对应串联；删除 `tests/test_caption_folder_names.py`，`resources/default_config.toml` 删除 `include_folder_names`。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.46-workbuddy`。
+
+## 2.5.45-workbuddy
+
+- 取消上传限速：移除 `core/rate_limiter.py` 与 `tests/test_upload_rate_limit.py`，`gui/integration.py` 不再限流提交，`gui/settings/upload_panel.py` 移除限速控件，`config/loader.py` 移除 `UPLOAD_SPEED_LIMIT_KBPS` 及并发数/预上传联动；`resources/default_config.toml` 删除 `speed_limit_kbps`。
+- 取消 4/9 宫格封面：`gui/settings/upload_panel.py` 仅保留「单帧截图」，`media/video_pipeline.py` 移除宫格采样与拼图生成，`config/loader.py` 对旧 `grid4`/`grid9` 配置回退 `single`，`resources/default_config.toml` 更新注释。
+- 新增上传标题文件夹名：`core/album.py` 新增 `caption_folder_names` 与 `format_upload_caption(include_folder_names=...)`；`config/loader.py` 新增 `CAPTION_INCLUDE_FOLDER_NAMES`，`gui/settings/upload_panel.py` 新增 `folder_name_check`；`gui/pages/upload.py`、`gui/dialogs/caption_dialog.py`、`upload/queue.py` 接入该选项，保证预览/编辑/发送一致。
+- 测试：新增 `tests/test_caption_folder_names.py`，更新 `tests/test_v1215_ui_and_toc_update.py`；回退撤销卡片队列后遗留的两处 QTreeWidget 断言（`test_audit_regressions.py`、`test_ui_refresh_regressions.py`）。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.45-workbuddy`。
+
+## 2.5.44-workbuddy
+
+- `telegram/media_download.py`：`resolve_destination` 在首选文件名被其他消息占用时，识别带 `_2`/`_3` 等冲突后缀且大小精确匹配的完整副本并返回 `already_complete=True`；`_download_one` 的已存在/缓存直复制快速路径补发 `state="done"` 进度并清理陈旧断点。
+- `gui/pages/media_download.py`：`_file_status` 命中磁盘完整文件时清理对应陈旧断点（含大体积 `.part`），避免刷新后仍显示「暂停 99%」。
+- `tests/test_media_download.py`：新增冲突后缀完整副本识别、快速路径上报完成与断点清理回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.44-workbuddy`。
+
+## 2.5.40-workbuddy
+
+- `gui/components/sidebar.py`：账号文字容器命名 `sidebarAccountColumn`，新增 `username_label` 并在 `set_login_status` 中显示 `@用户名`。
+- `gui/theme.py`：新增 `QWidget#sidebarAccountColumn { background: transparent; }` 去除多余底色块，新增 `QLabel#sidebarAccountUsername` 样式。
+- `tests/test_login_status.py`：补充用户名显示与透明容器样式断言。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.40-workbuddy`。
+
+## 2.5.39-workbuddy
+
+- `gui/pages/upload.py`：移除 `toggle_skip_button` 工具栏按钮、右键菜单「跳过此 Album / 恢复此 Album」及 `_update_edit_button` 中按钮状态同步；保留内部 `_toggle_album_skip` 兼容既有回归测试。
+- `tests/test_upload_multi_file_selection.py`、`tests/test_audit_regressions.py`：改用「选择」列复选框触发整组跳过/恢复，并新增确认无旧按钮与右键菜单项的回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.39-workbuddy`。
+
+## 2.5.38-workbuddy
+
+- `gui/pages/upload.py`：新增 `_derive_skipped_albums` / `_normalize_skipped_selection`，以 `skipped_file_keys` 为唯一跳过事实来源，`skipped_album_keys` 统一由其派生并兼容旧缓存。
+- `gui/pages/upload.py`：「跳过该组 / 恢复该组」按钮、右键菜单与 `_toggle_album_skip` 改为整组勾选/取消勾选；`_update_edit_button` 按派生状态展示文案；`_sync_checkbox_states` / `_apply_album_updates` 不再维护双轨跳过状态。
+- `tests/test_upload_multi_file_selection.py`：新增 2 项冲突回归测试（全不选后按钮恢复、部分跳过与整组跳过兼容）。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.38-workbuddy`。
+
+## 2.5.37-workbuddy
+
+- `telegram/titles.py`：`TitleOptions` 新增 `keep_original_caption`，`format_title_caption` 按「新标题 → 原标题 → 文件名」顺序组合并做长度预算；`build_title_groups` / `new_title_groups` / `apply_title_edits` 透传原标题。
+- `core/caption_style.py`：新增 `split_caption_blocks` 与 `middle_text` 参数，原标题段不加 Telegram 样式实体，前后两段仍按组标题/文件名样式渲染。
+- `gui/settings/directory_title_panel.py`、`gui/pages/title_editor.py`、`gui/components/caption_styles.py`、`gui/main_window.py`：新增「保留原标题」选项、实时预览与标题列表样式渲染。
+- `config/loader.py`、`media/video_pipeline.py`、`media/image_pipeline.py`、`media/mixed_pipeline.py`：新增按类型的 `caption_numbering_enabled` / `caption_prefix` / `caption_number_start`（图片沿用 `album_number_start`），默认关闭以保持原有日期/ Album 标签。
+- `gui/settings/upload_panel.py`：视频/图片/混合上传参数新增标题编号行与组标题/文件名样式行，样式与 `[caption]` 共享并跨类型同步。
+- `tests/test_caption_original_and_upload_numbering.py`：新增 9 项回归测试；`tests/test_settings_directory_title.py` 更新保留原标题断言。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.37-workbuddy`。
+
+## 2.5.36-workbuddy
+
+- `gui/pages/upload.py`：新增「选择文件」按钮与 `files_selected` 信号，支持 `QFileDialog.getOpenFileNames` 多选并计算共同父目录；扫描按钮在选中文件后切换为「扫描选中文件」，选择目录或手动编辑路径后恢复目录扫描。
+- `gui/preview_tree.py`：新增第 5 列「选择」复选框（`CheckStateRole` / `setData` / `flags`），支持文件行、Album 行、分组行三态级联勾选；保持原有 0..3 列索引不变。
+- `gui/pages/upload.py`：新增「全选」「全不选」按钮与文件级跳过集合 `skipped_file_keys`；统计、状态文案、懒加载文件行、整组跳过与任务同步均按文件级跳过计算，仅更新受影响分组。
+- `gui/integration.py`、`gui/scanner.py`、`gui/main_window.py`：扫描链路透传 `selected_files`，在 Album 计划构建前按选中文件过滤 `ScanResult.items`。
+- `upload/queue.py`：`UploadTask.from_preview` 支持 `skipped_file_keys` 过滤 pending_items 并按剩余文件重算标题。
+- `tests/test_upload_multi_file_selection.py`：新增多选文件、扫描过滤、全选/全不选、单文件/整组级联勾选与入队排除回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.36-workbuddy`。
+
+## 2.5.35-workbuddy
+
+- `gui/pages/message_manager.py`、`gui/pages/title_editor.py`、`gui/pages/toc.py`：读取/提取按钮改用 `refresh` 图标，并在 `refresh_theme()` 中同步刷新。
+- `gui/theme.py`：`primaryButton` 常态渐变改为 `accent → accent_fill`，与样例按钮的明亮蓝色渐变一致。
+- `tests/test_message_manager.py`：新增读取按钮样式与图标一致性回归测试。
+
+## 2.5.34-workbuddy
+
+- `gui/pages/message_manager.py`：内嵌标题/目录页滚动内容上边距归零并统一为 `xl` 左右边距；操作记录工具栏加入 3 个 `MetricTile` 计数胶囊并在 `set_history_entries` 中实时更新。
+- `gui/theme.py`：新增 `QSplitter#contentSplitter`、`QWidget#insetHost` 的 `bg_base` 内衬底色规则；`gui/pages/media_download.py`、`gui/pages/message_forward.py` 页面与页脚容器启用 `WA_StyledBackground`，消除原白色腰带。
+- `gui/pages/toc.py`：工具栏改为 3 个计数胶囊在前 + 目录标题输入 + 提示；发送页脚状态行固定 32px 与其他页脚对齐。
+- `gui/pages/media_download.py`、`gui/pages/message_forward.py`：工具栏新增 3 个 `MetricTile` 计数胶囊与静态提示；`step1_status` 移至页脚第二行（固定 32px），页脚高度与标题/目录页完全一致。
+- `gui/pages/title_editor.py`：应用页脚改为操作行右对齐 + 固定 32px 状态行，与其他页脚一致。
+- `tests/test_message_manager.py`：新增五标签卡片起点/宽度/页脚位置与高度/胶囊数量一致性回归；更新下载、转发页状态行断言。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.34-workbuddy`。
+
+## 2.5.33-workbuddy
+
+- `gui/pages/media_download.py`、`gui/pages/message_forward.py`：预览区 `list_host` 由裸 `QWidget` 改为与标题/目录页一致的 `Panel`（`surfaceCard`），工具栏与列表共用一张卡片，底部操作条左右边缘对齐。
+- `gui/pages/message_manager.py`：操作记录区改为 `Panel` 卡片 + `EmptyState` 空状态（图标 + 标题 + 说明），`set_history_entries` 同步切换空状态/表格，工具栏按钮统一为 `compactButton`，主题刷新覆盖空状态图标。
+- `tests/test_media_download.py`、`tests/test_message_forward.py`：更新断言为预览区属于 `Panel`；`tests/test_message_manager.py`：新增五标签卡片一致性回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.33-workbuddy`。
+
+## 2.5.32-workbuddy
+
+- `gui/pages/toc.py`：发送页脚改为 `QStackedWidget` 单行切换（发送新目录状态 / 更新 ID 输入 + 获取已有目录按钮 + 状态标签），固定高度，切换模式不再新增一行或改变布局高度；移除切换模式时自动发出 `fetch_existing_requested`，仅保留本地已记住 ID 的恢复；新增 `_send_status_label()` 将提示与进度按当前模式路由到可见标签；`set_busy` 区分 `fetch_existing` / `send` / `update` 文案。
+- `gui/main_window.py`：`_toc_start` 区分「正在读取已有目录消息…」「正在更新目录消息…」，`_toc_completed` 在获取结果为空/选中后同步写入页脚状态提示。
+- `tests/test_v1215_ui_and_toc_update.py`：新增模式切换高度不变、不自动联网获取、点击按钮才触发获取、状态路由的回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：升级至 `2.5.32-workbuddy`。
+
+## 2.5.31-workbuddy
+
+- `gui/main_window.py`：`_download_failed`、`_forward_failed` 中误用 `self._source_error_message(...)` 改为模块级 `_source_error_message(...)`，避免来源聊天不可访问时失败处理自身抛 `AttributeError` 掩盖真实错误。
+- `tests/test_source_selection.py`：新增失败处理器回归测试，覆盖下载与转发失败时的可操作提示文本。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`、`source-release/make_source_zip.py`：版本号升级至 `2.5.31-workbuddy`，界面显示「WorkBuddy版 v2.5.31」。
+
+## 2.5.30-workbuddy
+
+- `telegram/session.py`：新增 `lease_active`、`account` 结构化账号信息（ID、昵称、用户名、头像文件 ID），`_read_account` 顺带读取 `getUser` 头像文件 ID；登出/授权失效时清空账号缓存。
+- `gui/login_status.py`（新增）：`LoginStatusMonitor` 后台周期核验 `getAuthorizationState` / `getMe` / `getConnectionState`，识别未登录、授权失败、`406 AUTH_KEY_DUPLICATED` 与同步停滞（45 秒），下载并缓存 Telegram 头像；`_perform_relogin` 安全关闭会话并把旧授权数据库重命名为 `database_inactive_时间戳` 备份后触发交互登录。
+- `gui/events.py`：`GuiConsoleUI.reset_stop()`，允许取消登录后重新开始验证。
+- `gui/components/sidebar.py`、`gui/theme.py`：左下角状态框升级为账号卡片（头像、完整昵称、完整 ID、登录状态圆点、登录/重新登录按钮），保留 `set_connection_status` 兼容与折叠态显示。
+- `gui/main_window.py`：接入登录状态监控与登录弹窗桥接，任务互斥检查、设置保存后刷新、退出前停止监控线程；状态栏同步显示授权冲突提示。
+- `tests/test_login_status.py`（新增）：账号卡片、登录/重新登录动作、406 冲突识别、资料读取与授权库备份共 6 项测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`：版本号升级至 `2.5.30-workbuddy`，界面显示「WorkBuddy版 v2.5.30」。
+
+## 2.5.29-workbuddy
+
+- `gui/pages/message_manager.py`：第 1 步来源行改为与底部转发目标行一致的紧凑样式，Chat ID 以 `· -100...` 直接显示在来源名称右侧同一行（完整 Chat ID / Topic ID 保留在 tooltip），移除单独占一行的 ID 文本，所有标签页共用；节省出的垂直空间给消息预览区。
+- `gui/pages/message_forward.py`、`gui/main_window.py`：移除底部「快捷 ▾」按钮及「发送方式：」前缀，发送方式按钮直接显示当前方式（如「普通转发（含来源） ▾」），右下主按钮继续标明实际动作；清理无入口的「发回本来源」残留信号与方法。
+- `tests/test_source_card.py`、`tests/test_message_manager.py`、`tests/test_message_forward.py`：同步紧凑来源 ID 与底部按钮断言，新增来源名与 ID 同行校验。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`：版本号升级至 `2.5.29-workbuddy`，界面显示「WorkBuddy版 v2.5.29」。
+
+## 2.5.28-workbuddy
+
+- `gui/pages/message_forward.py`、`telegram/message_forward.py`：发送方式下拉改为三项：「普通转发（含来源）」「普通转发（去引用）」「合并转发」，并在主界面按钮上常驻显示当前发送方式（如「发送方式：普通转发（含来源） ▾」与主按钮「开始转发（含来源）」），避免选错。
+- `gui/pages/message_forward.py`、`gui/settings/forward_options_panel.py`、`gui/main_window.py`：合并转发时在主界面直接显示「每条 N 条」下拉（2–10 个媒体），与「设置 → 转发」的每条消息媒体数量双向同步；设置页卡片改名为「合并转发」，字段名为「每条媒体数」。
+- `gui/main_window.py`、`gui/pages/message_manager.py`：合并确认与结果弹窗统一使用「合并转发」并标注每条媒体数量。
+- `tests/test_message_forward.py`：新增三种发送方式、主界面可见文案与每条数量同步回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`：版本号升级至 `2.5.28-workbuddy`，界面显示「WorkBuddy版 v2.5.28」。
+
+## 2.5.27-workbuddy
+
+- 命名约定：由 WorkBuddy 制作/修改的版本统一称为「WorkBuddy版」，界面标题、变更记录与发布包同步使用 `WorkBuddy版 v2.5.27`。
+- `gui/pages/message_forward.py`：重构转发页底部目标操作行，按「目标状态 → 目标设置 → 发送」三段排布。目标区显示规范名称与 Chat ID（话题 ID 在 tooltip 中可见），历史缓存标签自动去掉「· 最近目标」后缀并提示核对；「发回本来源 / 清除目标」收进「快捷 ▾」，「普通转发 / 合并为 Album 发送」收进「发送方式 ▾」，右下主按钮文案随发送方式变化，移除中间大段留白。
+- `gui/main_window.py`：快捷设置为当前来源时保存干净标签，合并提示同步更新为新的按钮路径。
+- `tests/test_message_forward.py`、`tests/test_album_merge.py`：新增目标行三段布局、快捷菜单、发送方式切换与历史标签清理回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`：版本号升级至 `2.5.27-workbuddy`，界面显示「WorkBuddy版 v2.5.27」。
+
+## 2.5.26-enhanced
+
+- `telegram/album_merge.py`、`gui/pages/message_forward.py`、`gui/settings/forward_options_panel.py`、`gui/main_window.py`：消息转发页新增「合并为 Album 发送」，用 `inputFileId` 复用云端文件把勾选的单条照片/视频重发为真正相册（每批 2–10 条、说明策略可选、发送成功后删除原消息默认关闭），并支持「发回本频道」。
+- `gui/pages/message_forward.py`、`telegram/message_forward.py`、`gui/main_window.py`：修复消息转发未检测受保护内容的问题。扫描来源时识别 `has_protected_content` 与单条消息保护标记，顶部显示与媒体下载一致的黄/绿状态胶囊，列表状态列标注「受保护」并给出具体 tooltip；失败原因明确提示受保护内容禁止转发/复制。
+- `gui/dialogs/target_picker.py`、`telegram/targets.py`、`gui/main_window.py`：修复转发目标受来源类型限制的问题。转发目标选择器新增 `all` 模式，可自由选择频道、普通群组或群组话题，频道↔群组↔话题之间均可转发；上传目标逻辑保持不变。
+- `gui/settings/upload_panel.py`、`gui/pages/upload.py`：修复上传页「参数方案」选择后弹回「当前自定义参数」且不生效的问题，旧方案中的退役字段不再影响匹配。
+- `tests/test_album_merge.py`、`tests/test_message_forward.py`、`tests/test_telegram_targets.py`、`tests/test_upload_inline_options_and_preview.py`：新增相册合并、受保护提醒、混合目标选择与旧参数方案兼容回归测试。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`：版本号升级至 `2.5.26-enhanced`，界面显示「增强版 v2.5.26」。
+
+## 2.5.25-enhanced
+
+- `telegram/media_download.py`：修复 TDLib 已把视频完整写入缓存（含 `_(0)` 等重名后缀）却仍被判「下载停滞失败」的问题。新增按精确大小与文件名模式定位 TDLib 最终文件的能力；当已收齐全部字节（`downloaded_size == expected_size`）时转入「等待最终文件落地」判定，不再重复触发停滞重建连接，并增加 120 秒收尾超时给出明确原因。
+- `telegram/media_download.py`：停滞重建连接后同步 TDLib 新分配的 `file_id` 并注册到 `updateFile` 监听集合，避免继续轮询旧 ID 的陈旧状态；受保护内容缓存命中同样支持 TDLib 重名后缀。
+- `tests/test_media_download.py`：新增重名后缀完整缓存复用、字节已收齐未标记 done 时正确收尾、停滞重建后新 file_id 同步三项回归测试；全量 685 passed / 1 skipped / 127 subtests。
+- `VERSION`、`sidebar.py`、`RELEASE_NOTES.md`、`gui/main_window.py`：版本号升级至 `2.5.25-enhanced`，界面显示「增强版 v2.5.25」。
+
 ## 2.5.24-enhanced
 
 - `telegram/media_download.py`：修复 TDLib 在代理下大文件下载中途卡死、重试无效的根因。检测到停滞时先 `cancelDownloadFile` 终止卡住的传输，再按真实 `downloadFile` 偏移重建连接，单次任务内最多自动重建 4 次并写入 `app.log`；异常重试前同样先取消旧请求。
